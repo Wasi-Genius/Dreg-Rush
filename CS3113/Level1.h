@@ -52,8 +52,12 @@ private:
     Sound mDodgeSound{};
     Sound mFootstepSound{};
     float mFootstepTimer = 0.0f;
+    Sound mLoseHealthSound{};
 
-    // Lecture 10 GLSL shader driving the protagonist's phantom-dodge effect
+    // Health bar sprite
+    Texture2D mPlayerHealthBar{};
+
+    // GLSL shader driving the protagonist's phantom-dodge effect
     ShaderProgram mDodgeShader;
 
 public:
@@ -70,6 +74,8 @@ public:
     void update(float deltaTime) override;
     // Render draws every arena layer and the protagonist each frame
     void render() override;
+    // renderHUD draws screen-space elements (health bar) after EndMode2D in main
+    void renderHUD() override;
     // Shutdown removes all heap allocations and unloaded Raylib resources
     void shutdown() override;
 

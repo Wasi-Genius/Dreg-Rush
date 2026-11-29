@@ -16,7 +16,6 @@
 
 **/
 
-
 #include "CS3113/Level1.h"
 #include "CS3113/LoseScene.h"
 #include "CS3113/MenuScene.h"
@@ -44,27 +43,33 @@ std::map<SceneID, Scene *> gLevels;
 // Keep the camera centered on fixed-size boss arenas and clamped on larger maps
 Vector2 getBoundedCameraTarget(Scene *scene)
 {
-    if (scene == nullptr) return ORIGIN;
+    if (scene == nullptr)
+        return ORIGIN;
 
     const Vector2 origin = scene->getOrigin();
     Map *map = scene->getState().map;
-    if (map == nullptr) return origin;
+    if (map == nullptr)
+        return origin;
 
     const float mapWidth = map->getRightBoundary() - map->getLeftBoundary();
     // Single-screen arenas (like Level 1's 1216 px arena in a 1200 px window)
     // stay centered on the scene origin so the walls never slide off-screen
-    if (mapWidth <= SCREEN_WIDTH + 64.0f) return origin;
+    if (mapWidth <= SCREEN_WIDTH + 64.0f)
+        return origin;
 
     Entity *player = scene->getState().player;
-    if (player == nullptr) return origin;
+    if (player == nullptr)
+        return origin;
 
     float targetX = player->getPosition().x;
     const float minX = map->getLeftBoundary() + ORIGIN.x;
     const float maxX = map->getRightBoundary() - ORIGIN.x;
-    if (targetX < minX) targetX = minX;
-    if (targetX > maxX) targetX = maxX;
+    if (targetX < minX)
+        targetX = minX;
+    if (targetX > maxX)
+        targetX = maxX;
 
-    return { targetX, origin.y };
+    return {targetX, origin.y};
 }
 
 // Shut down the old scene before loading the new one
@@ -128,7 +133,7 @@ void processInput()
         if (IsKeyPressed(KEY_ONE))
             // Pressing 1 directly selects the Level 1 boss arena
             selectedLevel = LEVEL_1;
-       
+
         if (selectedLevel != NO_SCENE)
         {
             switchToScene(gLevels[selectedLevel]);
@@ -138,11 +143,15 @@ void processInput()
         if (player->isTopDown())
         {
             // Read horizontal and vertical axes independently so diagonal WASD movement works
-            Vector2 movementInput = { 0.0f, 0.0f };
-            if (IsKeyDown(KEY_A))      movementInput.x -= 1.0f;
-            if (IsKeyDown(KEY_D))      movementInput.x += 1.0f;
-            if (IsKeyDown(KEY_W))      movementInput.y -= 1.0f;
-            if (IsKeyDown(KEY_S))      movementInput.y += 1.0f;
+            Vector2 movementInput = {0.0f, 0.0f};
+            if (IsKeyDown(KEY_A))
+                movementInput.x -= 1.0f;
+            if (IsKeyDown(KEY_D))
+                movementInput.x += 1.0f;
+            if (IsKeyDown(KEY_W))
+                movementInput.y -= 1.0f;
+            if (IsKeyDown(KEY_S))
+                movementInput.y += 1.0f;
 
             // Update movement only when not mid-dodge (setTopDownMovement guards mIsDodging)
             player->setTopDownMovement(movementInput);
@@ -204,6 +213,7 @@ void render()
     BeginMode2D(gCamera);
     gCurrentScene->render();
     EndMode2D();
+    gCurrentScene->renderHUD();
     EndDrawing();
 }
 

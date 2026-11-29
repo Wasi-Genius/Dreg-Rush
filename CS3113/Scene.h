@@ -45,6 +45,10 @@ public:
     virtual void initialise() = 0;
     virtual void update(float deltaTime) = 0;
     virtual void render() = 0;
+
+    // renderHUD is called in main AFTER EndMode2D() so anything drawn here is in screen space so it won't move with the camera
+    // Scenes that have HUD elements (health bars, boss names, etc.) override this. Others leave it empty
+    virtual void renderHUD() {}
     virtual void shutdown() = 0;
 
     // Read scene state without copying its pointers
