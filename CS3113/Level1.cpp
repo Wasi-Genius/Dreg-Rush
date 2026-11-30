@@ -429,6 +429,7 @@ void Level1::initialise()
     // Initialize solid prop/gate blockers and the protagonist
     initObstacles();
     initProtagonist();
+    initBoss();
 
     // Load protagonist combat & movement sound effects owned by this scene
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
@@ -505,6 +506,8 @@ void Level1::update(float deltaTime)
     {
         mFootstepTimer = 0.0f;
     }
+
+    updateBoss(deltaTime);
 }
 
 // Draw every arena layer back-to-front, followed by the protagonist, using the dodge shader when the protagonist is dashing
@@ -540,6 +543,9 @@ void Level1::render()
     mWallMap->render();       // 4. Enclosing brick & stone walls
     mPropsMap->render();      // 5. Rune altar, pillars, lanterns, and rubble
     mPlantMap->render();      // 6. Outer bushes and grass tufts
+
+    // Draw the boss in the world pass so its position follows the arena camera
+    renderBoss();
 
     if (mDodgeShader.isLoaded())
     {
@@ -641,6 +647,386 @@ void Level1::renderHUD()
             WHITE
         );
     }
+
+    // Draw Teal Rock's health bar at the bottom of the screen
+    renderBossHealthBar();
+}
+
+// Load Teal Rock's four-direction animation sheets and initialize the follower
+void Level1::initBoss()
+{
+    const char *idlePaths[4] = {
+        "assets/Teal Rock Boss/Idle Sprites/Left.png",
+        "assets/Teal Rock Boss/Idle Sprites/Back.png",
+        "assets/Teal Rock Boss/Idle Sprites/Right.png",
+        "assets/Teal Rock Boss/Idle Sprites/Front.png"};
+    const char *walkPaths[4] = {
+        "assets/Teal Rock Boss/Walk Sprites/Left.png",
+        "assets/Teal Rock Boss/Walk Sprites/Back.png",
+        "assets/Teal Rock Boss/Walk Sprites/Right.png",
+        "assets/Teal Rock Boss/Walk Sprites/Front.png"};
+    const char *stompPaths[4] = {
+        "assets/Teal Rock Boss/Stomp Sprites/Left.png",
+        "assets/Teal Rock Boss/Stomp Sprites/Back.png",
+        "assets/Teal Rock Boss/Stomp Sprites/Right.png",
+        "assets/Teal Rock Boss/Stomp Sprites/Front.png"};
+    const char *swipePaths[4] = {
+        "assets/Teal Rock Boss/Swipe Sprites/Left.png",
+        "assets/Teal Rock Boss/Swipe Sprites/Back.png",
+        "assets/Teal Rock Boss/Swipe Sprites/Right.png",
+        "assets/Teal Rock Boss/Swipe Sprites/Front.png"};
+
+    // Load each direction in the same order used by the Direction enum
+    for (int direction = 0; direction < 4; direction++)
+    {
+        mBossIdleTextures[direction] = LoadTexture(idlePaths[direction]);
+        mBossWalkTextures[direction] = LoadTexture(walkPaths[direction]);
+        mBossStompTextures[direction] = LoadTexture(stompPaths[direction]);
+        mBossSwipeTextures[direction] = LoadTexture(swipePaths[direction]);
+    }
+
+    // Load the boss health frame and the requested attack and movement sounds
+    mBossHealthBar = LoadTexture("assets/Health Bars/Boss 1.png");
+    mBossAttackSound = LoadSound("assets/Audio/Boss 1 Attack.wav");
+    mBossFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
+
+    // Spawn Teal Rock in the middle of the arena with a top-down follower AI
+    mBoss = new Entity();
+    mBoss->setEntityType(NPC);
+    mBoss->setAIType(FOLLOWER);
+    mBoss->setAIState(FOLLOWING);
+    mBoss->setTopDown(true);
+    mBoss->setSpeed(150);
+    mBoss->setScale({128.0f, 128.0f});
+    mBoss->setColliderDimensions({58.0f, 48.0f});
+    mBoss->setPosition(getTileCenter(5.0f, 9.0f));
+    mBoss->setDirection(DOWN);
+
+    // Reset boss combat state whenever this scene is initialized
+    mBossHealth = 200.0f;
+    mBossAttackTimer = 0.0f;
+    mBossAttackCooldown = 0.0f;
+    mBossFootstepTimer = 0.0f;
+    mBossAnimationTime = 0.0f;
+    mBossAnimationFrame = 0;
+    mBossAnimation = BOSS_IDLE;
+    mBossRandomState = static_cast<unsigned int>(GetTime() * 1000.0);
+    if (mBossRandomState == 0u)
+        mBossRandomState = 1u;
+    mBossAttackHitApplied = false;
+    mBossPlayerHitApplied = false;
+    mBossDefeated = false;
+}
+
+// Update player hits, follower movement, boss attacks, and paced footsteps
+void Level1::updateBoss(float deltaTime)
+{
+    if (mBoss == nullptr || mBossDefeated)
+        return;
+
+    // Apply each player swing once while its active hit frames overlap the boss
+    if (!mGameState.player->isAttackHitActive())
+        mBossPlayerHitApplied = false;
+    else if (!mBossPlayerHitApplied)
+    {
+        const Rectangle playerAttack = mGameState.player->getAttackHitbox();
+        const Vector2 bossCenter = mBoss->getColliderPosition();
+        const Vector2 bossCollider = mBoss->getColliderDimensions();
+        const Rectangle bossBounds = {
+            bossCenter.x - bossCollider.x / 2.0f,
+            bossCenter.y - bossCollider.y / 2.0f,
+            bossCollider.x,
+            bossCollider.y};
+        const bool attackOverlapsBoss =
+            playerAttack.x < bossBounds.x + bossBounds.width &&
+            playerAttack.x + playerAttack.width > bossBounds.x &&
+            playerAttack.y < bossBounds.y + bossBounds.height &&
+            playerAttack.y + playerAttack.height > bossBounds.y;
+
+        if (attackOverlapsBoss)
+        {
+            mBossHealth -= 10.0f;
+            if (mBossHealth < 0.0f)
+                mBossHealth = 0.0f;
+            mBossPlayerHitApplied = true;
+
+            if (mBossHealth == 0.0f)
+            {
+                mBossDefeated = true;
+                mBoss->deactivate();
+                return;
+            }
+        }
+    }
+
+    // Pause follower movement while an attack animation is playing
+    const bool bossIsAttacking =
+        mBossAnimation == BOSS_STOMP || mBossAnimation == BOSS_SWIPE;
+    if (bossIsAttacking)
+    {
+        mBossAttackTimer += deltaTime;
+        updateBossAnimation(deltaTime, false);
+
+        const Texture2D attackTexture = getBossAnimationTexture();
+        if (attackTexture.height <= 0 || attackTexture.width <= 0)
+        {
+            LOG("Teal Rock attack sprite sheet could not be loaded");
+            setBossAnimation(BOSS_IDLE);
+            mBossAttackTimer = 0.0f;
+            mBossAttackCooldown = 0.45f;
+            return;
+        }
+        const int attackFrameCount = attackTexture.width / attackTexture.height;
+        const float attackDuration = attackFrameCount / 10.0f;
+
+        // Resolve the attack once near the middle of its animation
+        if (!mBossAttackHitApplied &&
+            mBossAttackTimer >= attackDuration * 0.55f)
+        {
+            mBossAttackHitApplied = true;
+            if (bossAttackHitsPlayer())
+            {
+                const float damage = mBossAnimation == BOSS_STOMP ? 10.0f : 20.0f;
+                if (mGameState.player->takeDamage(damage))
+                    mGameState.nextSceneID = LOSE_SCREEN;
+            }
+        }
+
+        if (mBossAttackTimer >= attackDuration)
+        {
+            setBossAnimation(BOSS_IDLE);
+            mBossAttackTimer = 0.0f;
+            mBossAttackHitApplied = false;
+            mBossAttackCooldown = 0.45f;
+        }
+        return;
+    }
+
+    // Let the FOLLOWER AI move toward the player and collide with arena geometry
+    mBoss->update(
+        deltaTime,
+        mGameState.player,
+        mWallMap,
+        mObstacles,
+        LEVEL_1_OBSTACLE_COUNT);
+
+    // Play a short footstep sound at a steady interval while Teal Rock moves
+    if (GetLength(mBoss->getVelocity()) > 1.0f)
+    {
+        mBossFootstepTimer -= deltaTime;
+        if (mBossFootstepTimer <= 0.0f)
+        {
+            PlaySound(mBossFootstepSound);
+            mBossFootstepTimer = 0.4f;
+        }
+    }
+    else
+    {
+        mBossFootstepTimer = 0.0f;
+    }
+
+    // Choose a random stomp or swipe when the boss reaches the player
+    if (mBossAttackCooldown > 0.0f)
+        mBossAttackCooldown -= deltaTime;
+    if (mBossAttackCooldown <= 0.0f &&
+        Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < 145.0f)
+    {
+        mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
+        const unsigned int attackChoice = (mBossRandomState >> 16) & 1u;
+        faceBossTowardPlayer();
+        mBoss->setMovement({0.0f, 0.0f});
+        mBoss->setVelocity({0.0f, 0.0f});
+        mBossAttackTimer = 0.0f;
+        mBossAttackHitApplied = false;
+        setBossAnimation(attackChoice == 0u ? BOSS_STOMP : BOSS_SWIPE);
+        PlaySound(mBossAttackSound);
+        return;
+    }
+
+    // Select idle or walk animation based on the follower's current movement
+    const BossAnimation movementAnimation =
+        GetLength(mBoss->getMovement()) > 0.0f ? BOSS_WALK : BOSS_IDLE;
+    setBossAnimation(movementAnimation);
+    updateBossAnimation(deltaTime, true);
+}
+
+// Return the directional sprite sheet for the current boss animation
+Texture2D Level1::getBossAnimationTexture() const
+{
+    const int direction = static_cast<int>(mBoss->getDirection());
+    switch (mBossAnimation)
+    {
+    case BOSS_WALK:
+        return mBossWalkTextures[direction];
+    case BOSS_STOMP:
+        return mBossStompTextures[direction];
+    case BOSS_SWIPE:
+        return mBossSwipeTextures[direction];
+    case BOSS_IDLE:
+    default:
+        return mBossIdleTextures[direction];
+    }
+}
+
+// Reset the frame and timer whenever the boss changes animation
+void Level1::setBossAnimation(BossAnimation animation)
+{
+    if (mBossAnimation == animation)
+        return;
+
+    mBossAnimation = animation;
+    mBossAnimationFrame = 0;
+    mBossAnimationTime = 0.0f;
+}
+
+// Advance through frames at ten frames per second and optionally loop the sheet
+void Level1::updateBossAnimation(float deltaTime, bool loops)
+{
+    const Texture2D texture = getBossAnimationTexture();
+    if (texture.height <= 0)
+        return;
+
+    const int frameCount = texture.width / texture.height;
+    const float frameDuration = 1.0f / 10.0f;
+    mBossAnimationTime += deltaTime;
+
+    while (mBossAnimationTime >= frameDuration)
+    {
+        mBossAnimationTime -= frameDuration;
+        if (mBossAnimationFrame + 1 < frameCount)
+            mBossAnimationFrame++;
+        else if (loops)
+            mBossAnimationFrame = 0;
+        else
+            break;
+    }
+}
+
+// Face Teal Rock toward the player using its nearest cardinal direction
+void Level1::faceBossTowardPlayer()
+{
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getPosition();
+    const float differenceX = playerPosition.x - bossPosition.x;
+    const float differenceY = playerPosition.y - bossPosition.y;
+
+    if (fabs(differenceX) > fabs(differenceY))
+        mBoss->setDirection(differenceX < 0.0f ? LEFT : RIGHT);
+    else
+        mBoss->setDirection(differenceY < 0.0f ? UP : DOWN);
+}
+
+// Check the selected stomp radius or the forward swipe range
+bool Level1::bossAttackHitsPlayer() const
+{
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getColliderPosition();
+
+    if (mBossAnimation == BOSS_STOMP)
+        return Vector2Distance(bossPosition, playerPosition) <= 112.0f;
+
+    const float differenceX = playerPosition.x - bossPosition.x;
+    const float differenceY = playerPosition.y - bossPosition.y;
+    switch (mBoss->getDirection())
+    {
+    case LEFT:
+        return differenceX < 0.0f && fabs(differenceX) <= 150.0f &&
+               fabs(differenceY) <= 82.0f;
+    case RIGHT:
+        return differenceX > 0.0f && fabs(differenceX) <= 150.0f &&
+               fabs(differenceY) <= 82.0f;
+    case UP:
+        return differenceY < 0.0f && fabs(differenceY) <= 150.0f &&
+               fabs(differenceX) <= 82.0f;
+    case DOWN:
+    default:
+        return differenceY > 0.0f && fabs(differenceY) <= 150.0f &&
+               fabs(differenceX) <= 82.0f;
+    }
+}
+
+// Draw Teal Rock's current animation frame at its entity position
+void Level1::renderBoss()
+{
+    if (mBoss == nullptr || mBossDefeated || !mBoss->isActive())
+        return;
+
+    const Texture2D texture = getBossAnimationTexture();
+    if (texture.height <= 0)
+        return;
+
+    const int frameCount = texture.width / texture.height;
+    if (frameCount <= 0)
+        return;
+    if (mBossAnimationFrame >= frameCount)
+        mBossAnimationFrame = frameCount - 1;
+
+    const Rectangle source =
+        getUVRectangle(&texture, mBossAnimationFrame, 1, frameCount);
+    const Vector2 position = mBoss->getPosition();
+    const Vector2 scale = mBoss->getScale();
+    const Rectangle destination = {
+        position.x - scale.x / 2.0f,
+        position.y - scale.y / 2.0f,
+        scale.x,
+        scale.y};
+    DrawTexturePro(
+        texture,
+        source,
+        destination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
+}
+
+// Draw the boss frame and a health-scaled fill in its open center
+void Level1::renderBossHealthBar()
+{
+    if (mBossDefeated || mBossHealthBar.id == 0)
+        return;
+
+    const float displayScale = 3.0f;
+    const float displayWidth = mBossHealthBar.width * displayScale;
+    const float displayHeight = mBossHealthBar.height * displayScale;
+    const float screenX = mOrigin.x - displayWidth / 2.0f;
+    const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
+    const Rectangle fullSource = {
+        0.0f,
+        0.0f,
+        static_cast<float>(mBossHealthBar.width),
+        static_cast<float>(mBossHealthBar.height)};
+    const Rectangle fullDestination = {
+        screenX,
+        screenY,
+        displayWidth,
+        displayHeight};
+
+    DrawTexturePro(
+        mBossHealthBar,
+        fullSource,
+        fullDestination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
+
+    const float healthRatio = mBossHealth / 200.0f;
+    const float fillSourceWidth = 84.0f * healthRatio;
+    if (fillSourceWidth <= 0.0f)
+        return;
+
+    const Rectangle fillSource = {34.0f, 52.0f, fillSourceWidth, 5.0f};
+    const Rectangle fillDestination = {
+        screenX + 34.0f * displayScale,
+        screenY + 19.0f * displayScale,
+        fillSourceWidth * displayScale,
+        7.0f * displayScale};
+    DrawTexturePro(
+        mBossHealthBar,
+        fillSource,
+        fillDestination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
 }
 
 // Release all heap and Raylib resources owned by Level1
@@ -648,6 +1034,31 @@ void Level1::shutdown()
 {
     // Unload the GPU dodge shader safely
     mDodgeShader.unload();
+
+    // Delete Teal Rock before unloading the sprite sheets used to draw it
+    delete mBoss;
+    mBoss = nullptr;
+
+    // Release every directional boss animation texture
+    for (int direction = 0; direction < 4; direction++)
+    {
+        UnloadTexture(mBossIdleTextures[direction]);
+        mBossIdleTextures[direction] = {};
+        UnloadTexture(mBossWalkTextures[direction]);
+        mBossWalkTextures[direction] = {};
+        UnloadTexture(mBossStompTextures[direction]);
+        mBossStompTextures[direction] = {};
+        UnloadTexture(mBossSwipeTextures[direction]);
+        mBossSwipeTextures[direction] = {};
+    }
+
+    // Release the boss HUD artwork and combat sounds
+    UnloadTexture(mBossHealthBar);
+    mBossHealthBar = {};
+    UnloadSound(mBossAttackSound);
+    mBossAttackSound = {};
+    UnloadSound(mBossFootstepSound);
+    mBossFootstepSound = {};
 
     // Delete the protagonist and clear the pointer so repeated shutdown() calls are safe
 

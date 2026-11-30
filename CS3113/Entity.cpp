@@ -663,11 +663,34 @@ void Entity::AIFollow(Entity *target)
         break;
     case WALKING:
     case FOLLOWING:
-        // Face and move toward the target
-        if (mPosition.x > target->getPosition().x)
-            moveLeft();
+        if (mIsTopDown)
+        {
+            // Top-down followers normalize the direction toward the target on both axes
+            const Vector2 targetPosition = target->getPosition();
+            const Vector2 difference = {
+                targetPosition.x - mPosition.x,
+                targetPosition.y - mPosition.y};
+            const float distance = GetLength(difference);
+
+            if (distance == 0.0f)
+            {
+                mMovement = {0.0f, 0.0f};
+                return;
+            }
+
+            mMovement = {
+                difference.x / distance,
+                difference.y / distance};
+            setDirection(directionFromVector(mMovement, mDirection));
+        }
         else
-            moveRight();
+        {
+            // Side-scrolling followers keep their original left-to-right behavior
+            if (mPosition.x > target->getPosition().x)
+                moveLeft();
+            else
+                moveRight();
+        }
         break;
     default:
         break;

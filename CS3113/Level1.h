@@ -9,6 +9,15 @@
 class Level1 : public Scene
 {
 private:
+    // Teal Rock uses separate four-direction sheets for movement and attacks
+    enum BossAnimation
+    {
+        BOSS_IDLE,
+        BOSS_WALK,
+        BOSS_STOMP,
+        BOSS_SWIPE
+    };
+
     // Grid dimensions of the Level 1 boss arena:
     // 19 columns x 13 rows at 64 px per tile = 1216 x 832 world pixels.
     // Centered at ORIGIN (600, 400), this fills the entire 1200 x 800 window
@@ -57,6 +66,30 @@ private:
     // Health bar sprite
     Texture2D mPlayerHealthBar{};
 
+    // Boss entity handles follower movement and arena collisions
+    Entity *mBoss = nullptr;
+    // Boss animation sheets are ordered LEFT, UP, RIGHT, DOWN
+    Texture2D mBossIdleTextures[4]{};
+    Texture2D mBossWalkTextures[4]{};
+    Texture2D mBossStompTextures[4]{};
+    Texture2D mBossSwipeTextures[4]{};
+    // Boss HUD art and its scene-owned attack and footstep sounds
+    Texture2D mBossHealthBar{};
+    Sound mBossAttackSound{};
+    Sound mBossFootstepSound{};
+    // Boss health and action timers use the fixed scene timestep
+    float mBossHealth = 200.0f;
+    float mBossAttackTimer = 0.0f;
+    float mBossAttackCooldown = 0.0f;
+    float mBossFootstepTimer = 0.0f;
+    float mBossAnimationTime = 0.0f;
+    int mBossAnimationFrame = 0;
+    BossAnimation mBossAnimation = BOSS_IDLE;
+    unsigned int mBossRandomState = 1u;
+    bool mBossAttackHitApplied = false;
+    bool mBossPlayerHitApplied = false;
+    bool mBossDefeated = false;
+
     // GLSL shader driving the protagonist's phantom-dodge effect
     ShaderProgram mDodgeShader;
 
@@ -95,6 +128,24 @@ private:
     void buildPlantData();
     void initProtagonist();
     void initObstacles();
+    // Create Teal Rock and load its sprite, HUD, and sound assets
+    void initBoss();
+    // Update follower movement, attack timing, damage, and footsteps
+    void updateBoss(float deltaTime);
+    // Choose a directional animation sheet for the current boss action
+    Texture2D getBossAnimationTexture() const;
+    // Change the boss animation and reset its frame timer
+    void setBossAnimation(BossAnimation animation);
+    // Advance the boss sprite animation by elapsed time
+    void updateBossAnimation(float deltaTime, bool loops);
+    // Face the boss toward the protagonist before an attack
+    void faceBossTowardPlayer();
+    // Check whether the current stomp or swipe can damage the protagonist
+    bool bossAttackHitsPlayer() const;
+    // Draw the current boss sprite in world coordinates
+    void renderBoss();
+    // Draw the large boss health bar at the bottom of the screen
+    void renderBossHealthBar();
 };
 
 #endif
