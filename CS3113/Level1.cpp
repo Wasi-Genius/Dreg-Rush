@@ -297,8 +297,8 @@ void Level1::initProtagonist()
     mGameState.player->setEntityType(PLAYER);
     mGameState.player->setTopDown(true);
 
-    // Scale 96x80 frames 2x (192x160) to match the 2x-scaled 64x64 arena tiles
-    mGameState.player->setScale({192.0f, 160.0f});
+    // Scale the protagonist frames down so the hero appears smaller on screen
+    mGameState.player->setScale({144.0f, 120.0f});
 
     // Place the collision box over the protagonist's feet so hair/shoulders can overlap lower edges of walls and pillar tops naturally in top-down view
     mGameState.player->setColliderDimensions({30.0f, 24.0f});
@@ -351,6 +351,10 @@ void Level1::initObstacles()
     mObstacles[6].setEntityType(BLOCK);
     mObstacles[6].setPosition(getTileCenter(11.1f, 9.0f));
     mObstacles[6].setColliderDimensions({3.0f * LEVEL_1_TILE_SIZE, 36.0f});
+
+    mObstacles[7].setEntityType(BLOCK);
+    mObstacles[7].setColliderDimensions({58.0f, 48.0f});
+    mObstacles[7].deactivate();
 }
 
 // Load and prepare all resources owned by the first boss arena
@@ -436,6 +440,7 @@ void Level1::initialise()
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
     mFootstepSound = LoadSound("assets/Audio/Protag Footstep.wav");
     mFootstepTimer = 0.0f;
+    SetSoundVolume(mFootstepSound, 0.25f);
     mLoseHealthSound = LoadSound("assets/Audio/Protag Lose Health.wav");
 
     // Load the vertical health bar sprite (64x128 px image, top = full health)
@@ -468,6 +473,23 @@ void Level1::update(float deltaTime)
 
     // mGameState.map is the walkable floor so it is NOT passed for solid collision
 
+    const bool bossCanBlockPlayer =
+    mBoss != nullptr &&
+    !mBossDefeated &&
+    mBoss->isActive() &&
+    !mGameState.player->isDodging();
+
+    if (bossCanBlockPlayer)
+    {
+        mObstacles[7].activate();
+        mObstacles[7].setPosition(mBoss->getPosition());
+        mObstacles[7].setColliderDimensions(mBoss->getColliderDimensions());
+    }
+    else
+    {
+        mObstacles[7].deactivate();
+    }
+
     mGameState.player->update(
         deltaTime,
         nullptr,
@@ -499,7 +521,7 @@ void Level1::update(float deltaTime)
         if (mFootstepTimer <= 0.0f)
         {
             PlaySound(mFootstepSound);
-            mFootstepTimer = 0.25f;
+            mFootstepTimer = 0.45f;
         }
     }
     else
@@ -696,7 +718,8 @@ void Level1::initBoss()
     mBoss->setAIType(FOLLOWER);
     mBoss->setAIState(FOLLOWING);
     mBoss->setTopDown(true);
-    mBoss->setSpeed(150);
+    // Give Teal Rock a higher movement speed so he reaches the player faster
+    mBoss->setSpeed(360);
     mBoss->setScale({128.0f, 128.0f});
     mBoss->setColliderDimensions({58.0f, 48.0f});
     mBoss->setPosition(getTileCenter(5.0f, 9.0f));
@@ -773,7 +796,7 @@ void Level1::updateBoss(float deltaTime)
             LOG("Teal Rock attack sprite sheet could not be loaded");
             setBossAnimation(BOSS_IDLE);
             mBossAttackTimer = 0.0f;
-            mBossAttackCooldown = 0.45f;
+            mBossAttackCooldown = 0.25f;
             return;
         }
         const int attackFrameCount = attackTexture.width / attackTexture.height;
@@ -786,7 +809,7 @@ void Level1::updateBoss(float deltaTime)
             mBossAttackHitApplied = true;
             if (bossAttackHitsPlayer())
             {
-                const float damage = mBossAnimation == BOSS_STOMP ? 10.0f : 20.0f;
+                const float damage = mBossAnimation == BOSS_STOMP ? 20.0f : 40.0f;
                 if (mGameState.player->takeDamage(damage))
                     mGameState.nextSceneID = LOSE_SCREEN;
             }
@@ -803,12 +826,15 @@ void Level1::updateBoss(float deltaTime)
     }
 
     // Let the FOLLOWER AI move toward the player and collide with arena geometry
+    Entity *playerBlocker = mGameState.player->isDodging() ? nullptr : mGameState.player;
+    const int playerBlockerCount = playerBlocker != nullptr ? 1 : 0;
+
     mBoss->update(
         deltaTime,
         mGameState.player,
         mWallMap,
-        mObstacles,
-        LEVEL_1_OBSTACLE_COUNT);
+        playerBlocker,
+        playerBlockerCount);
 
     // Play a short footstep sound at a steady interval while Teal Rock moves
     if (GetLength(mBoss->getVelocity()) > 1.0f)
@@ -829,7 +855,7 @@ void Level1::updateBoss(float deltaTime)
     if (mBossAttackCooldown > 0.0f)
         mBossAttackCooldown -= deltaTime;
     if (mBossAttackCooldown <= 0.0f &&
-        Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < 145.0f)
+        Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < 75.0f)
     {
         mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
         const unsigned int attackChoice = (mBossRandomState >> 16) & 1u;
@@ -921,27 +947,37 @@ bool Level1::bossAttackHitsPlayer() const
 {
     const Vector2 bossPosition = mBoss->getPosition();
     const Vector2 playerPosition = mGameState.player->getColliderPosition();
+    const Vector2 playerCollider = mGameState.player->getColliderDimensions();
+    const float playerHalfW = playerCollider.x * 0.5f;
+    const float playerHalfH = playerCollider.y * 0.5f;
 
     if (mBossAnimation == BOSS_STOMP)
-        return Vector2Distance(bossPosition, playerPosition) <= 112.0f;
+        return Vector2Distance(bossPosition, playerPosition) <= (68.0f + playerHalfW);
 
     const float differenceX = playerPosition.x - bossPosition.x;
     const float differenceY = playerPosition.y - bossPosition.y;
+    const float forwardReach = 88.0f;
+    const float sideHalfWidth = 42.0f;
+
     switch (mBoss->getDirection())
     {
     case LEFT:
-        return differenceX < 0.0f && fabs(differenceX) <= 150.0f &&
-               fabs(differenceY) <= 82.0f;
+        return differenceX < 0.0f &&
+               fabs(differenceX) <= (forwardReach + playerHalfW) &&
+               fabs(differenceY) <= (sideHalfWidth + playerHalfH);
     case RIGHT:
-        return differenceX > 0.0f && fabs(differenceX) <= 150.0f &&
-               fabs(differenceY) <= 82.0f;
+        return differenceX > 0.0f &&
+               fabs(differenceX) <= (forwardReach + playerHalfW) &&
+               fabs(differenceY) <= (sideHalfWidth + playerHalfH);
     case UP:
-        return differenceY < 0.0f && fabs(differenceY) <= 150.0f &&
-               fabs(differenceX) <= 82.0f;
+        return differenceY < 0.0f &&
+               fabs(differenceY) <= (forwardReach + playerHalfH) &&
+               fabs(differenceX) <= (sideHalfWidth + playerHalfW);
     case DOWN:
     default:
-        return differenceY > 0.0f && fabs(differenceY) <= 150.0f &&
-               fabs(differenceX) <= 82.0f;
+        return differenceY > 0.0f &&
+               fabs(differenceY) <= (forwardReach + playerHalfH) &&
+               fabs(differenceX) <= (sideHalfWidth + playerHalfW);
     }
 }
 
@@ -979,22 +1015,22 @@ void Level1::renderBoss()
         WHITE);
 }
 
-// Draw the boss frame and a health-scaled fill in its open center
+// Draw Teal Rock's boss bar frame plus a health-scaled fill inside its open center
 void Level1::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
         return;
 
-    const float displayScale = 3.0f;
+    const float displayScale = 2.0f;
     const float displayWidth = mBossHealthBar.width * displayScale;
-    const float displayHeight = mBossHealthBar.height * displayScale;
+    const float displayHeight = 44.0f * displayScale;
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
     const Rectangle fullSource = {
         0.0f,
         0.0f,
         static_cast<float>(mBossHealthBar.width),
-        static_cast<float>(mBossHealthBar.height)};
+        44.0f};
     const Rectangle fullDestination = {
         screenX,
         screenY,

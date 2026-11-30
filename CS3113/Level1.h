@@ -28,8 +28,8 @@ private:
     static constexpr float LEVEL_1_TILE_SIZE = 64.0f;
     static constexpr int LEVEL_1_MAP_CELLS = LEVEL_1_MAP_COLUMNS * LEVEL_1_MAP_ROWS;
 
-    // 4 pillar bases + 2 lantern bases + 1 south entrance gate blocker
-    static constexpr int LEVEL_1_OBSTACLE_COUNT = 7;
+    // 4 pillar bases + 2 lantern bases + 1 south entrance gate blocker + boss
+    static constexpr int LEVEL_1_OBSTACLE_COUNT = 8;
 
     // Flat row-major tile-ID arrays (index = row * LEVEL_1_MAP_COLUMNS + column).
     // Tile ID 0 means empty/transparent; IDs >= 1 are 1-based cells in the atlas.
