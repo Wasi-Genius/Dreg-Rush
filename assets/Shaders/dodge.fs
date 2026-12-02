@@ -11,8 +11,7 @@ in vec2 fragPosition;
 uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 
-// Custom gameplay values sent from Level1::render() through ShaderProgram
-uniform vec2  lightPosition;  // Protagonist's current position
+// Dash values sent from the level render methods through ShaderProgram
 uniform vec2  dodgeOrigin;    // Position where the dodge started
 uniform vec2  dodgeDirection; // Normalized direction vector of the dash
 uniform float dodgeProgress;  // Goes from 0.0 at dash start to 1.0 at dash end
@@ -95,26 +94,13 @@ void main()
 
         // Blend the original sprite colors into the cyan phase color to show i-frames are active
         vec3 shifted = mix(texel.rgb, phantomColor, 0.55 + 0.30 * fadeOut);
-        finalColor = vec4(shifted, texel.a * (0.78 + 0.22 * (1.0 - fadeOut)));
+        finalColor = vec4(shifted, texel.a);
         return;
     }
 
-    // Pass 2: Arena world pass — monochrome focus drain + expanding wave ring
-    float distToPlayer = distance(lightPosition, fragPosition);
+    // Arena world pass keeps its original colors and adds only the expanding teal pulse
     float distToOrigin = distance(dodgeOrigin, fragPosition);
-
-    // Luminance formula
-    float luminance = 0.2126 * texel.r + 0.7152 * texel.g + 0.0722 * texel.b;
-    vec3 monochrome = vec3(luminance) * 0.78;
-
     vec3 worldColor = texel.rgb;
-
-    // Outside a 110 px focus circle around the player, smoothly drain color to gray
-    if (distToPlayer > 110.0)
-    {
-        float edgeBlend = clamp((distToPlayer - 110.0) / 90.0, 0.0, 1.0);
-        worldColor = mix(texel.rgb, monochrome, 0.68 * edgeBlend * fadeOut);
-    }
 
     // Grow an expanding cyan ring outward from dodgeOrigin as dodgeProgress goes 0 -> 1
     float ringRadius = 24.0 + dodgeProgress * 220.0;

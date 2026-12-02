@@ -547,13 +547,12 @@ void Level1::render()
         mDodgeShader.setInt("isDodging", isDodging);
         if (hasPlayer)
         {
-            mDodgeShader.setVector2("lightPosition", mGameState.player->getPosition());
             mDodgeShader.setVector2("dodgeOrigin", mGameState.player->getDodgeOrigin());
             mDodgeShader.setVector2("dodgeDirection", mGameState.player->getDodgeDirection());
             mDodgeShader.setFloat("dodgeProgress", mGameState.player->getDodgeProgress());
         }
 
-        // Pass 1: Arena world layers (isPlayer = 0 -> focus-drain + shockwave ring)
+        // Pass 1: Arena world layers (isPlayer = 0 -> expanding teal pulse)
 
         mDodgeShader.setInt("isPlayer", 0);
         mDodgeShader.begin();
@@ -777,6 +776,8 @@ void Level1::updateBoss(float deltaTime)
             {
                 mBossDefeated = true;
                 mBoss->deactivate();
+                // Continue to the second level after Teal Rock is defeated
+                mGameState.nextSceneID = LEVEL_2;
                 return;
             }
         }

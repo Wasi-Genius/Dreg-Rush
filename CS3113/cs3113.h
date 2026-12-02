@@ -23,6 +23,8 @@ enum SceneID
     MAIN_MENU,
     // LEVEL_1 identifies the top-down Teal Rock boss arena
     LEVEL_1,
+    // LEVEL_2 identifies the island boss arena
+    LEVEL_2,
     LEVEL_A,
     LEVEL_B,
     LEVEL_C,

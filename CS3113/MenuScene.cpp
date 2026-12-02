@@ -33,6 +33,8 @@ void MenuScene::render()
     DrawText("Use 'SPACE' key to doge", 190, 490, 30, WHITE);
     DrawText("Use 'J' key to attack", 190, 530, 30, WHITE);
     DrawText("Use 'K' key to pick up/use potion", 190, 570, 30, WHITE);
+    DrawText("Press 1 or 2 during gameplay to switch levels", 190, 610, 30, WHITE);
+    DrawText("Press 'P' to pause or resume", 190, 650, 30, WHITE);
 
 }
 

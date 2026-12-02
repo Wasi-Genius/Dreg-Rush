@@ -17,6 +17,7 @@
 **/
 
 #include "CS3113/Level1.h"
+#include "CS3113/Level2.h"
 #include "CS3113/LoseScene.h"
 #include "CS3113/MenuScene.h"
 #include "CS3113/WinScene.h"
@@ -34,6 +35,7 @@ constexpr Vector2 ORIGIN = {
 AppStatus gAppStatus = RUNNING;
 float gPreviousTicks = 0.0f;
 float gTimeAccumulator = 0.0f;
+bool gIsPaused = false;
 Camera2D gCamera = {};
 
 // The scene map owns every scene while this pointer selects the active one
@@ -101,6 +103,7 @@ void initialise()
     gLevels[MAIN_MENU] = new MenuScene(ORIGIN, "#1b4998");
     // Create the first boss arena using the shared 1200 by 800 origin
     gLevels[LEVEL_1] = new Level1(ORIGIN, "#C0897E");
+    gLevels[LEVEL_2] = new Level2(ORIGIN, "#153b5c");
     gLevels[LOSE_SCREEN] = new LoseScene(ORIGIN, "#A00000");
     gLevels[WIN_SCREEN] = new WinScene(ORIGIN, "#008000");
     switchToScene(gLevels[MAIN_MENU]);
@@ -123,16 +126,42 @@ void processInput()
         return;
     }
 
+    // Toggle the pause state with P and keep the music at its current position
+    if (IsKeyPressed(KEY_P))
+    {
+        gIsPaused = !gIsPaused;
+        const Music activeMusic = gCurrentScene->getState().bgm;
+        if (activeMusic.stream.buffer != nullptr)
+        {
+            // These Raylib music-stream controls are the approved pause exception
+            if (gIsPaused)
+                PauseMusicStream(activeMusic);
+            else
+                ResumeMusicStream(activeMusic);
+        }
+
+        gPreviousTicks = static_cast<float>(GetTime());
+        gTimeAccumulator = 0.0f;
+        return;
+    }
+
+    if (gIsPaused)
+        return;
+
     Entity *player = gCurrentScene->getState().player;
 
     if (player != nullptr)
     {
-        // Number keys switch levels for debugging
+        // Number keys switch between the boss levels during gameplay
 
         SceneID selectedLevel = NO_SCENE;
         if (IsKeyPressed(KEY_ONE))
             // Pressing 1 directly selects the Level 1 boss arena
             selectedLevel = LEVEL_1;
+
+        if (IsKeyPressed(KEY_TWO))
+            // Pressing 2 directly selects the Level 2 boss arena
+            selectedLevel = LEVEL_2;
 
         if (selectedLevel != NO_SCENE)
         {
@@ -190,6 +219,13 @@ void processInput()
 
 void update()
 {
+    if (gIsPaused)
+    {
+        gPreviousTicks = static_cast<float>(GetTime());
+        gTimeAccumulator = 0.0f;
+        return;
+    }
+
     // Carry leftover time forward so physics uses a fixed update interval
     const float ticks = static_cast<float>(GetTime());
     float deltaTime = ticks - gPreviousTicks;
@@ -214,6 +250,12 @@ void render()
     gCurrentScene->render();
     EndMode2D();
     gCurrentScene->renderHUD();
+    if (gIsPaused)
+    {
+        // Show a screen-space pause prompt while scene rendering is frozen
+        DrawText("PAUSED - Press P to resume", 330, 374, 36, BLACK);
+        DrawText("PAUSED - Press P to resume", 330, 370, 36, WHITE);
+    }
     EndDrawing();
 }
 
