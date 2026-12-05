@@ -9,6 +9,14 @@
 class Level2 : public Scene
 {
 private:
+    // Samurai uses directional walking and melee sheets plus a full death sequence
+    enum BossAnimation
+    {
+        BOSS_WALK,
+        BOSS_ATTACK,
+        BOSS_DEATH
+    };
+
     // Grid dimensions of the Level 2 island arena
     // 19 columns x 13 rows at 64 px per tile = 1216 x 832 world pixels
     static constexpr int LEVEL_2_MAP_COLUMNS = 19;
@@ -16,6 +24,10 @@ private:
     static constexpr float LEVEL_2_TILE_SIZE = 64.0f;
     static constexpr int LEVEL_2_MAP_CELLS = LEVEL_2_MAP_COLUMNS * LEVEL_2_MAP_ROWS;
     static constexpr int LEVEL_2_SOLID_PROP_COUNT = 11;
+    static constexpr int LEVEL_2_COLLIDER_COUNT = LEVEL_2_SOLID_PROP_COUNT + 1;
+    static constexpr int BOSS_SPRITE_SHEET_COLUMNS = 24;
+    static constexpr int BOSS_SPRITE_SHEET_ROWS = 8;
+    static constexpr int BOSS_DEATH_FRAME_COUNT = BOSS_SPRITE_SHEET_COLUMNS * 2;
 
     // Added: the sand island occupies rows 2 to 10 and columns 2 to 16
     static constexpr int ISLAND_FIRST_ROW = 2;
@@ -54,7 +66,29 @@ private:
 
     // Added: decorations stored from back to front so they can be drawn in depth order
     std::vector<Prop> mProps;
-    Entity mPropColliders[LEVEL_2_SOLID_PROP_COUNT];
+    Entity mPropColliders[LEVEL_2_COLLIDER_COUNT];
+
+    // Level 2 boss entity, sprite sheets, health, and combat timing
+    Entity *mBoss = nullptr;
+    Texture2D mBossWalkTexture{};
+    Texture2D mBossAttackTexture{};
+    Texture2D mBossDeathTexture{};
+    Texture2D mBossHealthBar{};
+    Sound mBossAttackSound{};
+    Sound mBossFootstepSound{};
+    float mBossHealth = 200.0f;
+    float mBossWanderTimer = 0.0f;
+    float mBossWanderPauseTimer = 0.0f;
+    float mBossAttackCooldown = 0.0f;
+    float mBossFootstepTimer = 0.0f;
+    float mBossAnimationTime = 0.0f;
+    int mBossAnimationFrame = 0;
+    BossAnimation mBossAnimation = BOSS_WALK;
+    unsigned int mBossRandomState = 1u;
+    bool mBossAttackHitApplied = false;
+    bool mBossPlayerHitApplied = false;
+    bool mBossDefeated = false;
+    bool mBossDeathAnimationComplete = false;
 
     Texture2D mFallTileset{};
 
@@ -102,6 +136,22 @@ private:
 
     // Create the player for the island arena
     void initProtagonist();
+    // Load the Samurai, boss health bar, and boss audio
+    void initBoss();
+    // Update Samurai wandering, attacks, damage, and the death sequence
+    void updateBoss(float deltaTime);
+    // Draw the current Samurai frame and bottom-screen health bar
+    void renderBoss();
+    void renderBossHealthBar();
+    // Select a row from the eight-direction Samurai sprite sheets
+    int getBossDirectionRow() const;
+    // Reset the animation frame whenever the Samurai changes actions
+    void setBossAnimation(BossAnimation animation);
+    // Advance one sprite sheet and report when a non-looping animation ends
+    bool updateBossAnimation(float deltaTime, float framesPerSecond, int frameCount, bool loops);
+    // Face Samurai toward the protagonist and test the forward melee strike
+    void faceBossTowardPlayer();
+    bool bossAttackHitsPlayer() const;
 };
 
 #endif

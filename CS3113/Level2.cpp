@@ -131,12 +131,10 @@ void Level2::buildPropData()
     {
         const float colliderHeight = solidPropBases[i][3];
         mPropColliders[i].setEntityType(BLOCK);
-        mPropColliders[i].setPosition({
-            mapLeft + solidPropBases[i][0] * LEVEL_2_TILE_SIZE,
-            mapTop + solidPropBases[i][1] * LEVEL_2_TILE_SIZE - colliderHeight / 2.0f});
-        mPropColliders[i].setColliderDimensions({
-            solidPropBases[i][2],
-            colliderHeight});
+        mPropColliders[i].setPosition({mapLeft + solidPropBases[i][0] * LEVEL_2_TILE_SIZE,
+                                       mapTop + solidPropBases[i][1] * LEVEL_2_TILE_SIZE - colliderHeight / 2.0f});
+        mPropColliders[i].setColliderDimensions({solidPropBases[i][2],
+                                                 colliderHeight});
         mPropColliders[i].setColliderOffset({0.0f, 0.0f});
         mPropColliders[i].activate();
     }
@@ -379,6 +377,59 @@ void Level2::initProtagonist()
     mGameState.player->setDirection(UP);
 }
 
+// Load the Samurai assets and place the boss near the island's center
+void Level2::initBoss()
+{
+    mBossWalkTexture = LoadTexture(
+        "assets/Monochrome Samurai Boss/walk.png");
+    mBossAttackTexture = LoadTexture(
+        "assets/Monochrome Samurai Boss/attack.png");
+    mBossDeathTexture = LoadTexture(
+        "assets/Monochrome Samurai Boss/death.png");
+    mBossHealthBar = LoadTexture("assets/Health Bars/Boss 2.png");
+    mBossAttackSound = LoadSound("assets/Audio/Boss 2 Attack.wav");
+    mBossFootstepSound = LoadSound("assets/Audio/Boss 2 Footstep.wav");
+
+    if (mBossWalkTexture.id == 0 ||
+        mBossAttackTexture.id == 0 ||
+        mBossDeathTexture.id == 0 ||
+        mBossHealthBar.id == 0)
+        LOG("A Monochrome Samurai sprite or health-bar texture could not be loaded");
+
+    mBoss = new Entity();
+    mBoss->setEntityType(NONE);
+    // Changed: the Samurai now walks much faster than the old speed of 58.
+    mBoss->setSpeed(130);
+    mBoss->setScale({144.0f, 144.0f});
+    mBoss->setColliderDimensions({34.0f, 30.0f});
+    mBoss->setColliderOffset({0.0f, 20.0f});
+    mBoss->setPosition(getTileCenter(6.0f, 9.0f));
+    mBoss->setDirection(DOWN);
+
+    Entity &bossCollider = mPropColliders[LEVEL_2_SOLID_PROP_COUNT];
+    bossCollider.setEntityType(BLOCK);
+    bossCollider.setColliderDimensions(mBoss->getColliderDimensions());
+    bossCollider.setColliderOffset({0.0f, 0.0f});
+    bossCollider.setPosition(mBoss->getColliderPosition());
+    bossCollider.activate();
+
+    mBossHealth = 200.0f;
+    mBossWanderTimer = 0.0f;
+    mBossWanderPauseTimer = 0.5f;
+    mBossAttackCooldown = 0.0f;
+    mBossFootstepTimer = 0.0f;
+    mBossAnimationTime = 0.0f;
+    mBossAnimationFrame = 0;
+    mBossAnimation = BOSS_WALK;
+    mBossRandomState = static_cast<unsigned int>(GetTime() * 1000.0);
+    if (mBossRandomState == 0u)
+        mBossRandomState = 1u;
+    mBossAttackHitApplied = false;
+    mBossPlayerHitApplied = false;
+    mBossDefeated = false;
+    mBossDeathAnimationComplete = false;
+}
+
 // Load the collision map, player, effects, and audio needed for this level
 void Level2::initialise()
 {
@@ -401,6 +452,7 @@ void Level2::initialise()
 
     mFallTileset = LoadTexture("assets/Tilesets/Fall TIleset.png");
     initProtagonist();
+    initBoss();
 
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
@@ -425,13 +477,26 @@ void Level2::update(float deltaTime)
     if (mGameState.player == nullptr)
         return;
 
+    int collisionCount = LEVEL_2_SOLID_PROP_COUNT;
+    if (mBoss != nullptr && !mBossDefeated)
+    {
+        mPropColliders[LEVEL_2_SOLID_PROP_COUNT].setPosition(
+            mBoss->getColliderPosition());
+        mPropColliders[LEVEL_2_SOLID_PROP_COUNT].activate();
+        collisionCount++;
+    }
+    else
+    {
+        mPropColliders[LEVEL_2_SOLID_PROP_COUNT].deactivate();
+    }
+
     // The map blocks water while narrow prop colliders block only solid object bases
     mGameState.player->update(
         deltaTime,
         nullptr,
         mGameState.map,
         mPropColliders,
-        LEVEL_2_SOLID_PROP_COUNT);
+        collisionCount);
 
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);
@@ -460,6 +525,314 @@ void Level2::update(float deltaTime)
     {
         mFootstepTimer = 0.0f;
     }
+
+    updateBoss(deltaTime);
+
+    if (mBoss != nullptr && !mBossDefeated)
+        mPropColliders[LEVEL_2_SOLID_PROP_COUNT].setPosition(
+            mBoss->getColliderPosition());
+}
+
+// Update the Samurai's wandering, melee attacks, and death animation
+void Level2::updateBoss(float deltaTime)
+{
+    if (mBoss == nullptr)
+        return;
+
+    if (mBossDefeated)
+    {
+        if (!mBossDeathAnimationComplete &&
+            updateBossAnimation(
+                deltaTime,
+                8.0f,
+                BOSS_DEATH_FRAME_COUNT,
+                false))
+        {
+            mBossDeathAnimationComplete = true;
+            // Level 2 is the final available arena, so the finished death leads to the win screen
+            mGameState.nextSceneID = WIN_SCREEN;
+        }
+        return;
+    }
+
+    if (!mGameState.player->isAttackHitActive())
+        mBossPlayerHitApplied = false;
+    else if (!mBossPlayerHitApplied)
+    {
+        const Rectangle playerAttack = mGameState.player->getAttackHitbox();
+        const Vector2 bossCenter = mBoss->getColliderPosition();
+        const Vector2 bossCollider = mBoss->getColliderDimensions();
+        const Rectangle bossBounds = {
+            bossCenter.x - bossCollider.x / 2.0f,
+            bossCenter.y - bossCollider.y / 2.0f,
+            bossCollider.x,
+            bossCollider.y};
+        const bool attackOverlapsBoss =
+            playerAttack.x < bossBounds.x + bossBounds.width &&
+            playerAttack.x + playerAttack.width > bossBounds.x &&
+            playerAttack.y < bossBounds.y + bossBounds.height &&
+            playerAttack.y + playerAttack.height > bossBounds.y;
+
+        if (attackOverlapsBoss)
+        {
+            mBossHealth -= 10.0f;
+            if (mBossHealth < 0.0f)
+                mBossHealth = 0.0f;
+            mBossPlayerHitApplied = true;
+
+            if (mBossHealth == 0.0f)
+            {
+                mBossDefeated = true;
+                mBossAttackHitApplied = false;
+                mBoss->setMovement({0.0f, 0.0f});
+                mBoss->setVelocity({0.0f, 0.0f});
+                mPropColliders[LEVEL_2_SOLID_PROP_COUNT].deactivate();
+                setBossAnimation(BOSS_DEATH);
+                return;
+            }
+        }
+    }
+
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getPosition();
+    const float distanceToPlayer = Vector2Distance(bossPosition, playerPosition);
+    const float attackRange = 150.0f;
+
+    if (distanceToPlayer <= attackRange)
+    {
+        mBoss->setMovement({0.0f, 0.0f});
+        mBoss->setVelocity({0.0f, 0.0f});
+        mBossWanderTimer = 0.0f;
+        mBossWanderPauseTimer = 0.0f;
+        faceBossTowardPlayer();
+
+        if (mBossAnimation == BOSS_ATTACK)
+        {
+            const bool attackFinished = updateBossAnimation(
+                deltaTime,
+                12.0f,
+                BOSS_SPRITE_SHEET_COLUMNS,
+                false);
+
+            if (!mBossAttackHitApplied &&
+                mBossAnimationFrame >= BOSS_SPRITE_SHEET_COLUMNS / 2)
+            {
+                mBossAttackHitApplied = true;
+                if (bossAttackHitsPlayer() &&
+                    mGameState.player->takeDamage(20.0f))
+                    mGameState.nextSceneID = LOSE_SCREEN;
+            }
+
+            if (attackFinished)
+            {
+                setBossAnimation(BOSS_WALK);
+                mBossAttackCooldown = 0.3f;
+            }
+        }
+        else if (mBossAttackCooldown > 0.0f)
+        {
+            mBossAttackCooldown -= deltaTime;
+            setBossAnimation(BOSS_WALK);
+        }
+        else
+        {
+            mBossAttackHitApplied = false;
+            setBossAnimation(BOSS_ATTACK);
+            PlaySound(mBossAttackSound);
+        }
+        return;
+    }
+
+    if (mBossAnimation == BOSS_ATTACK)
+    {
+        setBossAnimation(BOSS_WALK);
+        mBossAttackCooldown = 0.0f;
+    }
+
+    if (mBossWanderTimer > 0.0f)
+    {
+        mBossWanderTimer -= deltaTime;
+        if (mBossWanderTimer <= 0.0f)
+        {
+            mBoss->setMovement({0.0f, 0.0f});
+            mBoss->setVelocity({0.0f, 0.0f});
+            mBossWanderPauseTimer = 0.35f;
+        }
+    }
+    else
+    {
+        mBossWanderPauseTimer -= deltaTime;
+        if (mBossWanderPauseTimer <= 0.0f)
+        {
+            mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
+            const unsigned int directionChoice = (mBossRandomState >> 16) & 3u;
+            Vector2 movement = {0.0f, 0.0f};
+            switch (directionChoice)
+            {
+            case 0u:
+                movement.y = -1.0f;
+                mBoss->setDirection(UP);
+                break;
+            case 1u:
+                movement.y = 1.0f;
+                mBoss->setDirection(DOWN);
+                break;
+            case 2u:
+                movement.x = -1.0f;
+                mBoss->setDirection(LEFT);
+                break;
+            default:
+                movement.x = 1.0f;
+                mBoss->setDirection(RIGHT);
+                break;
+            }
+
+            mBoss->setMovement(movement);
+            mBossWanderTimer =
+                1.2f + static_cast<float>((mBossRandomState >> 8) & 255u) / 255.0f * 2.0f;
+        }
+    }
+
+    mBoss->update(
+        deltaTime,
+        nullptr,
+        mGameState.map,
+        mPropColliders,
+        LEVEL_2_SOLID_PROP_COUNT);
+
+    if (mBossWanderTimer > 0.0f &&
+        GetLength(mBoss->getVelocity()) <= 1.0f)
+    {
+        mBoss->setMovement({0.0f, 0.0f});
+        mBossWanderTimer = 0.0f;
+        mBossWanderPauseTimer = 0.35f;
+    }
+
+    if (GetLength(mBoss->getVelocity()) > 1.0f)
+    {
+        mBossFootstepTimer -= deltaTime;
+        if (mBossFootstepTimer <= 0.0f)
+        {
+            PlaySound(mBossFootstepSound);
+            // Changed: footsteps are closer together to match the faster walk.
+            mBossFootstepTimer = 0.4f;
+        }
+        // Changed: the walk cycle plays faster, from 8 to 12 frames per second.
+        updateBossAnimation(
+            deltaTime,
+            12.0f,
+            BOSS_SPRITE_SHEET_COLUMNS,
+            true);
+    }
+    else
+    {
+        mBossFootstepTimer = 0.0f;
+        mBossAnimationFrame = 0;
+    }
+}
+
+// Return the correct directional row for the Samurai's current facing
+int Level2::getBossDirectionRow() const
+{
+    switch (mBoss->getDirection())
+    {
+    // Changed: rows were checked against the sheet art, where the pink face mark shows the facing.
+    // Row 0 faces right, row 1 faces away from the camera, row 4 faces the camera, and row 7 faces left.
+    case LEFT:
+        return 7;
+    case UP:
+        return 1;
+    case RIGHT:
+        return 0;
+    case DOWN:
+    default:
+        return 4;
+    }
+}
+
+// Reset the frame and elapsed time when the Samurai starts another action
+void Level2::setBossAnimation(BossAnimation animation)
+{
+    if (mBossAnimation == animation)
+        return;
+
+    mBossAnimation = animation;
+    mBossAnimationFrame = 0;
+    mBossAnimationTime = 0.0f;
+}
+
+// Advance frames and report when a non-looping sprite sheet has finished
+bool Level2::updateBossAnimation(
+    float deltaTime,
+    float framesPerSecond,
+    int frameCount,
+    bool loops)
+{
+    if (frameCount <= 0 || framesPerSecond <= 0.0f)
+        return true;
+
+    const float frameDuration = 1.0f / framesPerSecond;
+    mBossAnimationTime += deltaTime;
+    while (mBossAnimationTime >= frameDuration)
+    {
+        mBossAnimationTime -= frameDuration;
+        if (mBossAnimationFrame + 1 < frameCount)
+            mBossAnimationFrame++;
+        else if (loops)
+            mBossAnimationFrame = 0;
+        else
+            return true;
+    }
+    return false;
+}
+
+// Face the Samurai toward the protagonist using its nearest cardinal direction
+void Level2::faceBossTowardPlayer()
+{
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getPosition();
+    const float differenceX = playerPosition.x - bossPosition.x;
+    const float differenceY = playerPosition.y - bossPosition.y;
+
+    if (fabs(differenceX) > fabs(differenceY))
+        mBoss->setDirection(differenceX < 0.0f ? LEFT : RIGHT);
+    else
+        mBoss->setDirection(differenceY < 0.0f ? UP : DOWN);
+}
+
+// Check the Samurai's forward slash against the protagonist's collider
+bool Level2::bossAttackHitsPlayer() const
+{
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getColliderPosition();
+    const Vector2 playerCollider = mGameState.player->getColliderDimensions();
+    const float playerHalfWidth = playerCollider.x * 0.5f;
+    const float playerHalfHeight = playerCollider.y * 0.5f;
+    const float forwardReach = 112.0f;
+    const float sideReach = 52.0f;
+    const float differenceX = playerPosition.x - bossPosition.x;
+    const float differenceY = playerPosition.y - bossPosition.y;
+
+    switch (mBoss->getDirection())
+    {
+    case LEFT:
+        return differenceX < 0.0f &&
+               fabs(differenceX) <= forwardReach + playerHalfWidth &&
+               fabs(differenceY) <= sideReach + playerHalfHeight;
+    case RIGHT:
+        return differenceX > 0.0f &&
+               fabs(differenceX) <= forwardReach + playerHalfWidth &&
+               fabs(differenceY) <= sideReach + playerHalfHeight;
+    case UP:
+        return differenceY < 0.0f &&
+               fabs(differenceY) <= forwardReach + playerHalfHeight &&
+               fabs(differenceX) <= sideReach + playerHalfWidth;
+    case DOWN:
+    default:
+        return differenceY > 0.0f &&
+               fabs(differenceY) <= forwardReach + playerHalfHeight &&
+               fabs(differenceX) <= sideReach + playerHalfWidth;
+    }
 }
 
 // Changed: draw water, island, and back props, then the player, then the props in front of the player
@@ -468,6 +841,13 @@ void Level2::render()
     ClearBackground(ColorFromHex(mBGColourHexCode));
 
     const bool hasPlayer = mGameState.player != nullptr;
+    const bool hasBoss = mBoss != nullptr;
+    const bool bossBehindPlayer =
+        !hasPlayer ||
+        (hasBoss &&
+         mBoss->getPosition().y + 48.0f <
+             mGameState.player->getPosition().y + PLAYER_FEET_OFFSET);
+
     if (mDodgeShader.isLoaded())
     {
         mDodgeShader.setInt(
@@ -491,6 +871,8 @@ void Level2::render()
     renderGrassLayer();
     // Added: props whose bases are above the player's feet are drawn first
     renderProps(false);
+    if (hasBoss && bossBehindPlayer)
+        renderBoss();
 
     if (mDodgeShader.isLoaded())
     {
@@ -504,6 +886,14 @@ void Level2::render()
             mDodgeShader.end();
         }
 
+        if (hasBoss && !bossBehindPlayer)
+        {
+            mDodgeShader.setInt("isPlayer", 0);
+            mDodgeShader.begin();
+            renderBoss();
+            mDodgeShader.end();
+        }
+
         // Added: props whose bases are below the player's feet are drawn over the player
         mDodgeShader.setInt("isPlayer", 0);
         mDodgeShader.begin();
@@ -514,72 +904,203 @@ void Level2::render()
     {
         if (hasPlayer)
             mGameState.player->render();
+        if (hasBoss && !bossBehindPlayer)
+            renderBoss();
         renderProps(true);
     }
+}
+
+// Draw the Samurai's current directional sprite frame in world space
+void Level2::renderBoss()
+{
+    if (mBoss == nullptr)
+        return;
+
+    const Texture2D *texture = nullptr;
+    int rows = BOSS_SPRITE_SHEET_ROWS;
+    int columns = BOSS_SPRITE_SHEET_COLUMNS;
+    int frameIndex = mBossAnimationFrame;
+
+    if (mBossAnimation == BOSS_DEATH)
+    {
+        texture = &mBossDeathTexture;
+        rows = 2;
+        frameIndex = mBossAnimationFrame;
+    }
+    else
+    {
+        texture = mBossAnimation == BOSS_ATTACK
+                      ? &mBossAttackTexture
+                      : &mBossWalkTexture;
+        frameIndex += getBossDirectionRow() * BOSS_SPRITE_SHEET_COLUMNS;
+    }
+
+    if (texture == nullptr || texture->id == 0)
+        return;
+
+    const int frameCount = rows * columns;
+    if (frameIndex >= frameCount)
+        frameIndex = frameCount - 1;
+
+    const Rectangle source = getUVRectangle(texture, frameIndex, rows, columns);
+    const Vector2 position = mBoss->getPosition();
+    const Vector2 scale = mBoss->getScale();
+    const Rectangle destination = {
+        position.x - scale.x / 2.0f,
+        position.y - scale.y / 2.0f,
+        scale.x,
+        scale.y};
+    DrawTexturePro(
+        *texture,
+        source,
+        destination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
 }
 
 // Draw the player health bar in screen space
 void Level2::renderHUD()
 {
-    if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
-        return;
-
-    const float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
-    const float sourceBarTop = 75.0f;
-    const float sourceBarBottom = 116.0f;
-    const float sourceBarHeight = sourceBarBottom - sourceBarTop;
-    const float sourceFillHeight = sourceBarHeight * healthRatio;
-    const float displayScale = 2.0f;
-    const float displayHeight = static_cast<float>(mPlayerHealthBar.height) * displayScale;
-
-    const float screenX = 14.0f;
-    const float screenY = 14.0f;
-
-    const Rectangle artworkSource = {
-        0.0f,
-        0.0f,
-        50.0f,
-        static_cast<float>(mPlayerHealthBar.height)};
-    const Rectangle artworkDestination = {
-        screenX,
-        screenY,
-        artworkSource.width * displayScale,
-        displayHeight};
-    DrawTexturePro(
-        mPlayerHealthBar,
-        artworkSource,
-        artworkDestination,
-        {0.0f, 0.0f},
-        0.0f,
-        WHITE);
-
-    const float fillDisplayHeight = sourceFillHeight * displayScale;
-    if (fillDisplayHeight > 0.0f)
+    if (mGameState.player != nullptr && mPlayerHealthBar.id != 0)
     {
-        const Rectangle fillSource = {
-            52.0f,
-            sourceBarBottom - sourceFillHeight,
-            7.0f,
-            sourceFillHeight};
-        const Rectangle fillDestination = {
-            screenX + 29.0f * displayScale,
-            screenY + sourceBarBottom * displayScale - fillDisplayHeight,
-            7.0f * displayScale,
-            fillDisplayHeight};
+        const float healthRatio =
+            mGameState.player->getHealth() / mGameState.player->getMaxHealth();
+        const float sourceBarTop = 75.0f;
+        const float sourceBarBottom = 116.0f;
+        const float sourceBarHeight = sourceBarBottom - sourceBarTop;
+        const float sourceFillHeight = sourceBarHeight * healthRatio;
+        const float displayScale = 2.0f;
+        const float displayHeight =
+            static_cast<float>(mPlayerHealthBar.height) * displayScale;
+
+        const float screenX = 14.0f;
+        const float screenY = 14.0f;
+
+        const Rectangle artworkSource = {
+            0.0f,
+            0.0f,
+            50.0f,
+            static_cast<float>(mPlayerHealthBar.height)};
+        const Rectangle artworkDestination = {
+            screenX,
+            screenY,
+            artworkSource.width * displayScale,
+            displayHeight};
         DrawTexturePro(
             mPlayerHealthBar,
+            artworkSource,
+            artworkDestination,
+            {0.0f, 0.0f},
+            0.0f,
+            WHITE);
+
+        const float fillDisplayHeight = sourceFillHeight * displayScale;
+        if (fillDisplayHeight > 0.0f)
+        {
+            const Rectangle fillSource = {
+                52.0f,
+                sourceBarBottom - sourceFillHeight,
+                7.0f,
+                sourceFillHeight};
+            const Rectangle fillDestination = {
+                screenX + 29.0f * displayScale,
+                screenY + sourceBarBottom * displayScale - fillDisplayHeight,
+                7.0f * displayScale,
+                fillDisplayHeight};
+            DrawTexturePro(
+                mPlayerHealthBar,
+                fillSource,
+                fillDestination,
+                {0.0f, 0.0f},
+                0.0f,
+                WHITE);
+        }
+    }
+
+    renderBossHealthBar();
+}
+
+// Changed: draw the Samurai's health bar from Boss 2.png at the bottom center of the screen.
+// The PNG is 128x64. The frame fills y 0 to 38 and the teal fill strip sits below it at x 41 to 117, y 41 to 55.
+void Level2::renderBossHealthBar()
+{
+    if (mBossDefeated || mBossHealthBar.id == 0)
+        return;
+
+    const float displayScale = 2.0f;
+    const float frameSourceWidth = static_cast<float>(mBossHealthBar.width);
+    // Changed: the frame crop stops at y 38 so the spare fill strip below it is never drawn.
+    const float frameSourceHeight = 38.0f;
+    const float displayWidth = frameSourceWidth * displayScale;
+    const float displayHeight = frameSourceHeight * displayScale;
+    const float screenX = mOrigin.x - displayWidth / 2.0f;
+    const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
+
+    // Added: the fill strip is 77 px wide and 15 px tall in the PNG.
+    const float fillSourceX = 41.0f;
+    const float fillSourceY = 41.0f;
+    const float fillFullWidth = 77.0f;
+    const float fillHeight = 15.0f;
+    // Added: the strip is moved so it is centered in the frame's open center, which spans y 14 to 27.
+    const float fillDestinationOffsetY = 13.0f;
+
+    // Added: the fill is drawn first so the frame's dark inner outline covers the strip's edges.
+    float healthRatio = mBossHealth / 200.0f;
+    if (healthRatio < 0.0f)
+        healthRatio = 0.0f;
+    if (healthRatio > 1.0f)
+        healthRatio = 1.0f;
+
+    const float fillSourceWidth = fillFullWidth * healthRatio;
+    if (fillSourceWidth > 0.0f)
+    {
+        // Added: the strip is cropped from the left so the bar shrinks toward the heart icon.
+        const Rectangle fillSource = {
+            fillSourceX,
+            fillSourceY,
+            fillSourceWidth,
+            fillHeight};
+        const Rectangle fillDestination = {
+            screenX + fillSourceX * displayScale,
+            screenY + fillDestinationOffsetY * displayScale,
+            fillSourceWidth * displayScale,
+            fillHeight * displayScale};
+        DrawTexturePro(
+            mBossHealthBar,
             fillSource,
             fillDestination,
             {0.0f, 0.0f},
             0.0f,
             WHITE);
     }
+
+    const Rectangle frameSource = {
+        0.0f,
+        0.0f,
+        frameSourceWidth,
+        frameSourceHeight};
+    const Rectangle frameDestination = {
+        screenX,
+        screenY,
+        displayWidth,
+        displayHeight};
+    DrawTexturePro(
+        mBossHealthBar,
+        frameSource,
+        frameDestination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
 }
 
 // Release textures, sounds, player, map, and music owned by this scene
 void Level2::shutdown()
 {
     mDodgeShader.unload();
+
+    delete mBoss;
+    mBoss = nullptr;
 
     delete mGameState.player;
     mGameState.player = nullptr;
@@ -603,6 +1124,19 @@ void Level2::shutdown()
     mLoseHealthSound = {};
     UnloadTexture(mPlayerHealthBar);
     mPlayerHealthBar = {};
+
+    UnloadTexture(mBossWalkTexture);
+    mBossWalkTexture = {};
+    UnloadTexture(mBossAttackTexture);
+    mBossAttackTexture = {};
+    UnloadTexture(mBossDeathTexture);
+    mBossDeathTexture = {};
+    UnloadTexture(mBossHealthBar);
+    mBossHealthBar = {};
+    UnloadSound(mBossAttackSound);
+    mBossAttackSound = {};
+    UnloadSound(mBossFootstepSound);
+    mBossFootstepSound = {};
 
     UnloadMusicStream(mGameState.bgm);
     mGameState.bgm = {};
