@@ -21,6 +21,8 @@ enum SceneID
     LEVEL_1,
     // LEVEL_2 identifies the island boss arena
     LEVEL_2,
+    // LEVEL_3 identifies the ruined courtyard arena
+    LEVEL_3,
     LOSE_SCREEN,
     WIN_SCREEN
 };

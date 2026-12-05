@@ -38,6 +38,10 @@ ifeq ($(wildcard CS3113/Level2.cpp),CS3113/Level2.cpp)
     SRCS += CS3113/Level2.cpp
 endif
 
+ifeq ($(wildcard CS3113/Level3.cpp),CS3113/Level3.cpp)
+    SRCS += CS3113/Level3.cpp
+endif
+
 ifeq ($(wildcard CS3113/Scene.cpp),CS3113/Scene.cpp)
     SRCS += CS3113/Scene.cpp
 endif

@@ -18,6 +18,7 @@
 
 #include "CS3113/Level1.h"
 #include "CS3113/Level2.h"
+#include "CS3113/Level3.h"
 #include "CS3113/LoseScene.h"
 #include "CS3113/MenuScene.h"
 #include "CS3113/WinScene.h"
@@ -102,6 +103,7 @@ void initialise()
     // Create the first boss arena using the shared 1200 by 800 origin
     gLevels[LEVEL_1] = new Level1(ORIGIN, "#C0897E");
     gLevels[LEVEL_2] = new Level2(ORIGIN, "#153b5c");
+    gLevels[LEVEL_3] = new Level3(ORIGIN, "#1d2b1f");
     gLevels[LOSE_SCREEN] = new LoseScene(ORIGIN, "#A00000");
     gLevels[WIN_SCREEN] = new WinScene(ORIGIN, "#008000");
     switchToScene(gLevels[MAIN_MENU]);
@@ -160,6 +162,10 @@ void processInput()
         if (IsKeyPressed(KEY_TWO))
             // Pressing 2 directly selects the Level 2 boss arena
             selectedLevel = LEVEL_2;
+
+        if (IsKeyPressed(KEY_THREE))
+            // Pressing 3 directly selects the Level 3 courtyard
+            selectedLevel = LEVEL_3;
 
         if (selectedLevel != NO_SCENE)
         {

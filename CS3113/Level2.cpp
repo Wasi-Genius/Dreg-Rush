@@ -552,8 +552,8 @@ void Level2::updateBoss(float deltaTime)
                 false))
         {
             mBossDeathAnimationComplete = true;
-            // Level 2 is the final available arena, so the finished death leads to the win screen
-            mGameState.nextSceneID = WIN_SCREEN;
+            // Move to the next arena after the death animation finishes
+            mGameState.nextSceneID = LEVEL_3;
         }
         return;
     }
