@@ -331,20 +331,20 @@ void Level1::initObstacles()
     // Back-left and back-right intact pillar bases (row 5, cols 3 and 15)
     mObstacles[0].setEntityType(BLOCK);
     mObstacles[0].setPosition(getTileCenter(5.0f, 3.0f));
-    mObstacles[0].setColliderDimensions({44.0f, 36.0f});
+    mObstacles[0].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
     mObstacles[1].setEntityType(BLOCK);
     mObstacles[1].setPosition(getTileCenter(5.0f, 15.0f));
-    mObstacles[1].setColliderDimensions({44.0f, 36.0f});
+    mObstacles[1].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
     // Front-left and front-right ruined pillar bases (row 9, cols 3 and 15)
     mObstacles[2].setEntityType(BLOCK);
     mObstacles[2].setPosition(getTileCenter(9.0f, 3.0f));
-    mObstacles[2].setColliderDimensions({44.0f, 36.0f});
+    mObstacles[2].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
     mObstacles[3].setEntityType(BLOCK);
     mObstacles[3].setPosition(getTileCenter(9.0f, 15.0f));
-    mObstacles[3].setColliderDimensions({44.0f, 36.0f});
+    mObstacles[3].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
     // South gate stone lantern bases (row 10, cols 7 and 11)
     mObstacles[4].setEntityType(BLOCK);
