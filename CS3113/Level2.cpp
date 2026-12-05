@@ -478,7 +478,9 @@ void Level2::update(float deltaTime)
         return;
 
     int collisionCount = LEVEL_2_SOLID_PROP_COUNT;
-    if (mBoss != nullptr && !mBossDefeated)
+    if (mBoss != nullptr &&
+        !mBossDefeated &&
+        !mGameState.player->isDodging())
     {
         mPropColliders[LEVEL_2_SOLID_PROP_COUNT].setPosition(
             mBoss->getColliderPosition());
@@ -544,7 +546,7 @@ void Level2::updateBoss(float deltaTime)
         if (!mBossDeathAnimationComplete &&
             updateBossAnimation(
                 deltaTime,
-                8.0f,
+                12.0f,
                 BOSS_DEATH_FRAME_COUNT,
                 false))
         {
