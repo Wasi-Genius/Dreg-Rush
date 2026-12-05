@@ -1,6 +1,6 @@
 #include "Level2.h"
 
-// Added: sinf drives the drifting water ripples
+// Use sinf to move the water ripples
 #include <math.h>
 
 // Create the scene with default world coordinates and background color
@@ -56,7 +56,7 @@ void Level2::buildWaterData()
 }
 
 // Define the island floor and clear its cells from water collision
-// Changed: the loops now use the island bound constants instead of hard-coded numbers
+// Use the island bounds to fill its cells
 void Level2::buildIslandFloorData()
 {
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
@@ -72,7 +72,7 @@ void Level2::buildIslandFloorData()
     }
 }
 
-// Added: place every decoration and create narrow colliders for solid prop bases
+// Place decorations and create narrow colliders for solid prop bases
 // Props are listed from the smallest anchor row to the largest so they draw back to front
 // Each source rectangle is a tight crop of the sprite in the Fall Tileset atlas
 void Level2::buildPropData()
@@ -141,7 +141,7 @@ void Level2::buildPropData()
 }
 
 // Tile the water with a flat crop from the blue pond center in the atlas
-// Changed: only cells equal to 1 are water now because solid props also use nonzero values
+// Draw only cells marked as water because other solid props use nonzero values too
 void Level2::renderWaterLayer()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
@@ -174,7 +174,7 @@ void Level2::renderWaterLayer()
     }
 }
 
-// Added: scatter pairs of light blue ripple lines over the water and let them drift sideways
+// Scatter pairs of light blue ripple lines over the water and let them drift sideways
 // The source is one light stripe cropped from the waterfall art in the atlas
 void Level2::renderWaterRipples()
 {
@@ -204,7 +204,7 @@ void Level2::renderWaterRipples()
     }
 }
 
-// Changed: draw the sand island with the 3x3 sand patch in the atlas
+// Draw the sand island with the 3x3 sand patch in the atlas
 // The patch at x 544, y 0 has scalloped corners and edges, and a plain sand center tile
 void Level2::renderIslandFloorLayers()
 {
@@ -248,7 +248,7 @@ void Level2::renderIslandFloorLayers()
     }
 }
 
-// Added: cover the middle of the island with grass tiles chosen by a repeatable pattern
+// Cover the middle of the island with grass tiles chosen by a repeatable pattern
 // The first four tiles are the textured grass squares and the last one is the plain green square
 void Level2::renderGrassLayer()
 {
@@ -287,7 +287,7 @@ void Level2::renderGrassLayer()
     }
 }
 
-// Added: draw props whose base is above the player's feet, or the ones whose base is below them
+// Draw props whose base is above the player's feet or below them
 // Props are stored back to front, so each pass keeps the correct overlap order
 void Level2::renderProps(bool inFrontOfPlayer)
 {
@@ -399,7 +399,7 @@ void Level2::initBoss()
     mBoss = new Entity();
     mBoss->setEntityType(NONE);
     mBoss->setAIType(FOLLOWER);
-    // Changed: the Samurai now walks much faster than the old speed of 58.
+    // Set the Samurai's walking speed
     mBoss->setSpeed(130);
     mBoss->setScale({144.0f, 144.0f});
     mBoss->setColliderDimensions({34.0f, 30.0f});
@@ -437,7 +437,7 @@ void Level2::initialise()
     buildWaterData();
     buildIslandFloorData();
 
-    // Changed: the atlas has 26 columns and 15 rows of 32-pixel cells, so the row count is now 15
+    // The tileset atlas has 26 columns and 15 rows of 32-pixel cells
     mGameState.map = new Map(
         LEVEL_2_MAP_COLUMNS,
         LEVEL_2_MAP_ROWS,
@@ -448,7 +448,7 @@ void Level2::initialise()
         15,
         mOrigin);
 
-    // Added: place props and build their base colliders after map bounds are ready
+    // Place props and build their base colliders after map bounds are ready
     buildPropData();
 
     mFallTileset = LoadTexture("assets/Tilesets/Fall TIleset.png");
@@ -721,10 +721,10 @@ void Level2::updateBoss(float deltaTime)
         if (mBossFootstepTimer <= 0.0f)
         {
             PlaySound(mBossFootstepSound);
-            // Changed: footsteps are closer together to match the faster walk.
+            // Play footsteps at intervals that match the walking speed
             mBossFootstepTimer = 0.4f;
         }
-        // Changed: the walk cycle plays faster, from 8 to 12 frames per second.
+        // Play the walk cycle at 12 frames per second
         updateBossAnimation(
             deltaTime,
             12.0f,
@@ -743,8 +743,8 @@ int Level2::getBossDirectionRow() const
 {
     switch (mBoss->getDirection())
     {
-    // Changed: rows were checked against the sheet art, where the pink face mark shows the facing.
-    // Row 0 faces right, row 1 faces away from the camera, row 4 faces the camera, and row 7 faces left.
+    // The pink face mark on each row shows the Samurai's facing
+    // Row 0 faces right, row 1 faces away from the camera, row 4 faces the camera, and row 7 faces left
     case LEFT:
         return 7;
     case UP:
@@ -842,7 +842,7 @@ bool Level2::bossAttackHitsPlayer() const
     }
 }
 
-// Changed: draw water, island, and back props, then the player, then the props in front of the player
+// Draw the water, island, back props, player, and front props in order
 void Level2::render()
 {
     ClearBackground(ColorFromHex(mBGColourHexCode));
@@ -876,7 +876,7 @@ void Level2::render()
     renderWaterRipples();
     renderIslandFloorLayers();
     renderGrassLayer();
-    // Added: props whose bases are above the player's feet are drawn first
+    // Draw props whose bases are above the player's feet first
     renderProps(false);
     if (hasBoss && bossBehindPlayer)
         renderBoss();
@@ -901,7 +901,7 @@ void Level2::render()
             mDodgeShader.end();
         }
 
-        // Added: props whose bases are below the player's feet are drawn over the player
+        // Draw props whose bases are below the player's feet over the player
         mDodgeShader.setInt("isPlayer", 0);
         mDodgeShader.begin();
         renderProps(true);
@@ -973,9 +973,9 @@ void Level2::renderHUD()
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
-    // Changed: the Protag.png layout is now described by named values instead of guessed numbers.
-    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
-    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule.
+    // Health bar dimensions describe the frame and the separate fill capsule
+    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120
+    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule
     const float displayScale = 2.0f;
     const float frameSourceWidth = 50.0f;
     const float fillSourceX = 50.0f;
@@ -984,7 +984,7 @@ void Level2::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
-    // Changed: the ratio is clamped so a negative or overflowing health value cannot draw outside the tube.
+    // Keep the health ratio between zero and one so the fill stays inside the tube
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -995,8 +995,8 @@ void Level2::renderHUD()
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    // Changed: the fill is drawn first so the frame's glass edges and cup sit on top of it.
-    // Added: the fill is cropped from its top, so the red level drops toward the cup as health falls.
+    // Draw the fill first so the frame's glass edges and cup sit on top
+    // Crop the fill from the top so the red level drops toward the cup as health falls
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -1006,7 +1006,7 @@ void Level2::renderHUD()
             cropTop,
             fillFullWidth,
             fillSourceHeight};
-        // Changed: the fill keeps its natural 11 px width and sits at the tube's x offset in the frame.
+        // Keep the fill at its natural width and align it with the tube
         const Rectangle fillDestination = {
             screenX + tubeOffsetX * displayScale,
             screenY + cropTop * displayScale,
@@ -1021,7 +1021,7 @@ void Level2::renderHUD()
             WHITE);
     }
 
-    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it.
+    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it
     const Rectangle frameSource = {
         0.0f,
         0.0f,
@@ -1044,8 +1044,8 @@ void Level2::renderHUD()
     renderBossHealthBar();
 }
 
-// Changed: draw the Samurai's health bar from Boss 2.png at the bottom center of the screen.
-// The PNG is 128x64. The frame fills y 0 to 38 and the teal fill strip sits below it at x 41 to 117, y 41 to 55.
+// Draw the Samurai's health bar from Boss 2.png at the bottom center of the screen
+// The frame fills y 0 to 38 and the teal fill strip sits below it at x 41 to 117, y 41 to 55
 void Level2::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
@@ -1053,22 +1053,22 @@ void Level2::renderBossHealthBar()
 
     const float displayScale = 2.0f;
     const float frameSourceWidth = static_cast<float>(mBossHealthBar.width);
-    // Changed: the frame crop stops at y 38 so the spare fill strip below it is never drawn.
+    // Stop the frame crop at y 38 so the spare fill strip below it is not included
     const float frameSourceHeight = 38.0f;
     const float displayWidth = frameSourceWidth * displayScale;
     const float displayHeight = frameSourceHeight * displayScale;
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
 
-    // Added: the fill strip is 77 px wide and 15 px tall in the PNG.
+    // The fill strip is 77 px wide and 15 px tall in the PNG
     const float fillSourceX = 41.0f;
     const float fillSourceY = 41.0f;
     const float fillFullWidth = 77.0f;
     const float fillHeight = 15.0f;
-    // Added: the strip is moved so it is centered in the frame's open center, which spans y 14 to 27.
+    // Center the strip in the frame's open area, which spans y 14 to 27
     const float fillDestinationOffsetY = 13.0f;
 
-    // Added: the fill is drawn first so the frame's dark inner outline covers the strip's edges.
+    // Draw the fill first so the frame's dark inner outline covers its edges
     float healthRatio = mBossHealth / 200.0f;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -1078,7 +1078,7 @@ void Level2::renderBossHealthBar()
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {
-        // Added: the strip is cropped from the left so the bar shrinks toward the heart icon.
+        // Crop the strip from the left so the bar shrinks toward the heart icon
         const Rectangle fillSource = {
             fillSourceX,
             fillSourceY,
@@ -1131,7 +1131,7 @@ void Level2::shutdown()
     delete mGameState.map;
     mGameState.map = nullptr;
 
-    // Added: forget the decorations so shutdown stays safe to call twice
+    // Clear the decorations so shutdown stays safe to call twice
     mProps.clear();
 
     UnloadTexture(mFallTileset);

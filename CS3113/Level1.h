@@ -31,7 +31,7 @@ private:
     // 4 pillar bases + 2 lantern bases + 1 south entrance gate blocker + boss
     static constexpr int LEVEL_1_OBSTACLE_COUNT = 8;
 
-    // Added: boss tuning values that used to be hard-coded inside updateBoss and the animation code.
+    // Shared boss settings used by the update and animation code
     static constexpr float BOSS_MAX_HEALTH = 200.0f;
     static constexpr float PLAYER_HIT_DAMAGE = 10.0f;
     static constexpr float BOSS_STOMP_DAMAGE = 20.0f;
@@ -86,7 +86,7 @@ private:
     Sound mBossAttackSound{};
     Sound mBossFootstepSound{};
     // Boss health and action timers use the fixed scene timestep
-    // Changed: the starting health now comes from BOSS_MAX_HEALTH.
+    // The boss starts with the maximum health value
     float mBossHealth = BOSS_MAX_HEALTH;
     float mBossAttackTimer = 0.0f;
     float mBossAttackCooldown = 0.0f;

@@ -7,7 +7,7 @@ Level1::Level1() : Scene{{0.0f, 0.0f}, "#000000"} {}
 Level1::Level1(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
-// Added: count the square animation frames laid out in one row of a sprite sheet.
+// Count the square animation frames laid out in one row of a sprite sheet
 // Returns 0 for an unloaded texture so callers can skip drawing safely.
 static int getFrameCount(const Texture2D &texture)
 {
@@ -602,7 +602,7 @@ void Level1::renderHUD()
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
-    // Changed: the Protag.png layout is now described by named values instead of guessed numbers.
+    // Health bar dimensions describe the frame and the separate fill capsule
     // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
     // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule.
     const float displayScale = 2.0f;
@@ -613,7 +613,7 @@ void Level1::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
-    // Changed: the ratio is clamped so a negative or overflowing health value cannot draw outside the tube.
+    // Keep the health ratio between zero and one so the fill stays inside the tube
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -624,8 +624,8 @@ void Level1::renderHUD()
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    // Changed: the fill is drawn first so the frame's glass edges and cup sit on top of it.
-    // Added: the fill is cropped from its top, so the red level drops toward the cup as health falls.
+    // Draw the fill first so the frame's glass edges and cup sit on top
+    // Crop the fill from the top so the red level drops toward the cup as health falls
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -635,7 +635,7 @@ void Level1::renderHUD()
             cropTop,
             fillFullWidth,
             fillSourceHeight};
-        // Changed: the fill keeps its natural 11 px width and sits at the tube's x offset in the frame.
+        // Keep the fill at its natural width and align it with the tube
         const Rectangle fillDestination = {
             screenX + tubeOffsetX * displayScale,
             screenY + cropTop * displayScale,
@@ -766,7 +766,7 @@ void Level1::updateBoss(float deltaTime)
 
         if (attackOverlapsBoss)
         {
-            // Changed: the damage per player hit is now a named constant.
+            // Apply the named player-hit damage value
             mBossHealth -= PLAYER_HIT_DAMAGE;
             if (mBossHealth < 0.0f)
                 mBossHealth = 0.0f;
@@ -791,7 +791,7 @@ void Level1::updateBoss(float deltaTime)
         mBossAttackTimer += deltaTime;
         updateBossAnimation(deltaTime, false);
 
-        // Changed: the frame count comes from the shared helper.
+        // Get the number of frames in the attack sheet
         const int attackFrameCount = getFrameCount(getBossAnimationTexture());
         if (attackFrameCount <= 0)
         {
@@ -909,7 +909,7 @@ void Level1::setBossAnimation(BossAnimation animation)
 // Advance through frames at ten frames per second and optionally loop the sheet
 void Level1::updateBossAnimation(float deltaTime, bool loops)
 {
-    // Changed: the frame count and frame rate use the shared helper and constant.
+    // Use the shared helper and animation frame-rate setting
     const int frameCount = getFrameCount(getBossAnimationTexture());
     if (frameCount <= 0)
         return;
@@ -989,7 +989,7 @@ void Level1::renderBoss()
         return;
 
     const Texture2D texture = getBossAnimationTexture();
-    // Changed: the frame count comes from the shared helper.
+    // Get the number of frames in the current boss animation
     const int frameCount = getFrameCount(texture);
     if (frameCount <= 0)
         return;
@@ -1014,7 +1014,7 @@ void Level1::renderBoss()
         WHITE);
 }
 
-// Changed: draw Teal Rock's boss bar with the fill behind the frame, using exact coordinates from Boss 1.png.
+// Draw Teal Rock's health fill behind its frame using the Boss 1 artwork coordinates
 // The 128x64 sheet holds the thorn frame in y 0 to 43 and a loose fill strip at x 32 to 115, y 48 to 61.
 void Level1::renderBossHealthBar()
 {
@@ -1028,22 +1028,22 @@ void Level1::renderBossHealthBar()
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
 
-    // Added: the fill strip is 14 px tall and its usable width stops at x 113 so it stays inside the thorns.
+    // Keep the fill strip inside the thorns with its 14 px height and 113 px width
     const float fillSourceX = 32.0f;
     const float fillSourceY = 48.0f;
     const float fillFullWidth = 82.0f;
     const float fillHeight = 14.0f;
-    // Added: the strip is centered on the frame's open center, which is about y 21.
+    // Center the strip on the open area of the frame
     const float fillDestinationOffsetY = 16.0f;
 
-    // Added: the ratio is clamped so the fill never draws past the frame.
+    // Keep the health ratio between zero and one so the fill stays inside the frame
     float healthRatio = mBossHealth / BOSS_MAX_HEALTH;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
-    // Changed: the fill is drawn first, cropped from the left, so the thorns overlap its edges.
+    // Draw the fill first and crop it from the left so the thorns overlap its edges
     // Its source and destination heights now match, so it is no longer stretched.
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)

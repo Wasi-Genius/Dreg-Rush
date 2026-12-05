@@ -29,13 +29,13 @@ private:
     static constexpr int BOSS_SPRITE_SHEET_ROWS = 8;
     static constexpr int BOSS_DEATH_FRAME_COUNT = BOSS_SPRITE_SHEET_COLUMNS * 2;
 
-    // Added: the sand island occupies rows 2 to 10 and columns 2 to 16
+    // The sand island occupies rows 2 to 10 and columns 2 to 16
     static constexpr int ISLAND_FIRST_ROW = 2;
     static constexpr int ISLAND_LAST_ROW = 10;
     static constexpr int ISLAND_FIRST_COLUMN = 2;
     static constexpr int ISLAND_LAST_COLUMN = 16;
 
-    // Added: the grassy meadow sits inside the sand beach, one tile smaller on the top and sides
+    // The grassy meadow sits inside the sand beach, one tile smaller on the top and sides
     static constexpr int GRASS_FIRST_ROW = 4;
     static constexpr int GRASS_LAST_ROW = 8;
     static constexpr int GRASS_FIRST_COLUMN = 4;
@@ -44,27 +44,27 @@ private:
     // Draw props at native size to keep them in scale with the protagonist
     static constexpr float LEVEL_2_PROP_SCALE = 1.0f;
 
-    // Added: distance from the player's position to the bottom of the feet, used to sort props
+    // Distance from the player's position to the bottom of the feet, used to sort props
     static constexpr float PLAYER_FEET_OFFSET = 34.0f;
 
-    // Added: one decoration cut from the tileset atlas
+    // One decoration cut from the tileset atlas
     // The anchor is the bottom center of the sprite, measured in tile units from the map's top left
     struct Prop
     {
         Rectangle source;
         float column;
         float row;
-        // Added: more than one frame means the sprite is animated across the atlas
+        // Multiple frames mean the sprite is animated across the atlas
         int frameCount;
     };
 
-    // Changed: nonzero cells block the player. A value of 1 is water and a value of 2 is a solid prop
+    // Nonzero cells block the player, with 1 for water and 2 for a solid prop
     unsigned int mWaterData[LEVEL_2_MAP_CELLS] = {};
 
     // Cells occupied by the island floor
     unsigned int mIslandFloorData[LEVEL_2_MAP_CELLS] = {};
 
-    // Added: decorations stored from back to front so they can be drawn in depth order
+    // Store decorations from back to front so they can be drawn in depth order
     std::vector<Prop> mProps;
     Entity mPropColliders[LEVEL_2_COLLIDER_COUNT];
 
@@ -123,15 +123,15 @@ private:
     // Build collision and ground layers and draw the selected atlas crops
     void buildWaterData();
     void buildIslandFloorData();
-    // Added: place the decorations and mark their bases as solid
+    // Place decorations and mark their bases as solid
     void buildPropData();
     void renderWaterLayer();
-    // Added: draw small animated ripples on top of the flat water
+    // Draw small animated ripples on top of the flat water
     void renderWaterRipples();
     void renderIslandFloorLayers();
-    // Added: draw the grass meadow inside the sand beach
+    // Draw the grass meadow inside the sand beach
     void renderGrassLayer();
-    // Added: draw the props behind the player or the props in front of the player
+    // Draw props behind or in front of the player
     void renderProps(bool inFrontOfPlayer);
 
     // Create the player for the island arena
