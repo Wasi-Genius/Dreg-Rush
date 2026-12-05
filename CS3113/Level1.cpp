@@ -295,7 +295,6 @@ void Level1::initProtagonist()
 
     mGameState.player = new Entity();
     mGameState.player->setEntityType(PLAYER);
-    mGameState.player->setTopDown(true);
 
     // Scale the protagonist frames down so the hero appears smaller on screen
     mGameState.player->setScale({144.0f, 120.0f});
@@ -716,7 +715,6 @@ void Level1::initBoss()
     mBoss->setEntityType(NPC);
     mBoss->setAIType(FOLLOWER);
     mBoss->setAIState(FOLLOWING);
-    mBoss->setTopDown(true);
     // Give Teal Rock a higher movement speed so he reaches the player faster
     mBoss->setSpeed(360);
     mBoss->setScale({128.0f, 128.0f});

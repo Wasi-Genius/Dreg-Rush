@@ -2,8 +2,12 @@
 SRCS = main.cpp
 TARGET = raylib_app
 
-# OS detection (macOS = Darwin, Windows via MinGW = MINGW*)
-UNAME_S := $(shell uname -s)
+# Detect Windows directly because uname may not be installed in MinGW shells
+ifeq ($(OS),Windows_NT)
+    UNAME_S := MINGW
+else
+    UNAME_S := $(shell uname -s)
+endif
 
 # Add the CS3113 library if it exists
 ifeq ($(wildcard CS3113/cs3113.cpp),CS3113/cs3113.cpp)
@@ -25,22 +29,13 @@ ifeq ($(wildcard CS3113/ShaderProgram.cpp),CS3113/ShaderProgram.cpp)
     SRCS += CS3113/ShaderProgram.cpp
 endif
 
-# Add the scene subclasses used by the lesson.
-# Include the Level1 implementation in the executable build
+# Add the scene classes used by the game
 ifeq ($(wildcard CS3113/Level1.cpp),CS3113/Level1.cpp)
     SRCS += CS3113/Level1.cpp
 endif
 
 ifeq ($(wildcard CS3113/Level2.cpp),CS3113/Level2.cpp)
     SRCS += CS3113/Level2.cpp
-endif
-
-ifeq ($(wildcard CS3113/LevelB.cpp),CS3113/LevelB.cpp)
-    SRCS += CS3113/LevelB.cpp
-endif
-
-ifeq ($(wildcard CS3113/LevelC.cpp),CS3113/LevelC.cpp)
-    SRCS += CS3113/LevelC.cpp
 endif
 
 ifeq ($(wildcard CS3113/Scene.cpp),CS3113/Scene.cpp)

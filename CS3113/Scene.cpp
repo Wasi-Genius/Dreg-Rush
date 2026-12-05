@@ -1,7 +1,5 @@
 #include "Scene.h"
 
-GameProgress gGameProgress;
-
 // Set default scene coordinates and background color
 Scene::Scene()
     : mGameState{}, mOrigin{ 0.0f, 0.0f },

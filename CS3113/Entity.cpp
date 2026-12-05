@@ -33,52 +33,23 @@ namespace
     }
 }
 
-Entity::Entity() : mPosition{0.0f, 0.0f}, mMovement{0.0f, 0.0f},
-                   mVelocity{0.0f, 0.0f}, mAcceleration{0.0f, 0.0f},
-                   mScale{DEFAULT_SIZE, DEFAULT_SIZE},
-                   mColliderDimensions{DEFAULT_SIZE, DEFAULT_SIZE},
-                   mTexture{}, mTextureType{SINGLE}, mSpriteSheetDimensions{},
-                   mAnimationAtlas{}, mAnimationIndices{}, mDirection{RIGHT},
-                   mFrameSpeed{0}, mSpeed{DEFAULT_SPEED}, mAngle{0.0f},
-                   mEntityType{NONE}, mAIType{WANDERER}, mAIState{IDLE} {}
-
-Entity::Entity(
-    Vector2 position,
-    Vector2 scale,
-    const char *textureFilepath,
-    EntityType entityType) : mPosition{position}, mMovement{0.0f, 0.0f},
-                             mVelocity{0.0f, 0.0f}, mAcceleration{0.0f, 0.0f},
-                             mScale{scale}, mColliderDimensions{scale},
-                             mTexture{LoadTexture(textureFilepath)}, mTextureType{SINGLE},
-                             mSpriteSheetDimensions{}, mAnimationAtlas{}, mAnimationIndices{},
-                             mDirection{RIGHT}, mFrameSpeed{0}, mSpeed{DEFAULT_SPEED},
-                             mAngle{0.0f}, mEntityType{entityType}, mAIType{WANDERER},
-                             mAIState{IDLE} {}
-
-Entity::Entity(
-    Vector2 position,
-    Vector2 scale,
-    const char *textureFilepath,
-    TextureType textureType,
-    Vector2 spriteSheetDimensions,
-    std::map<Direction, std::vector<int>> animationAtlas,
-    EntityType entityType) : mPosition{position}, mMovement{0.0f, 0.0f},
-                             mVelocity{0.0f, 0.0f}, mAcceleration{0.0f, 0.0f},
-                             mScale{scale}, mColliderDimensions{scale},
-                             mTexture{LoadTexture(textureFilepath)}, mTextureType{textureType},
-                             mSpriteSheetDimensions{spriteSheetDimensions},
-                             mAnimationAtlas{animationAtlas},
-                             mAnimationIndices{animationAtlas.at(RIGHT)}, mDirection{RIGHT},
-                             mFrameSpeed{DEFAULT_FRAME_SPEED}, mSpeed{DEFAULT_SPEED},
-                             mAngle{0.0f}, mEntityType{entityType}, mAIType{WANDERER},
-                             mAIState{IDLE} {}
+Entity::Entity()
+    : mPosition{0.0f, 0.0f},
+      mMovement{0.0f, 0.0f},
+      mVelocity{0.0f, 0.0f},
+      mScale{0.0f, 0.0f},
+      mColliderDimensions{0.0f, 0.0f},
+      mDirection{RIGHT},
+      mFrameSpeed{DEFAULT_FRAME_SPEED},
+      mSpeed{DEFAULT_SPEED},
+      mEntityType{NONE},
+      mAIType{FOLLOWER},
+      mAIState{IDLE}
+{
+}
 
 Entity::~Entity()
 {
-    UnloadTexture(mTexture);
-    UnloadTexture(mIdleTexture);
-    UnloadTexture(mTurnAroundTexture);
-
     for (std::pair<const Direction, Texture2D> &entry : mDirectionalRunTextures)
         UnloadTexture(entry.second);
     mDirectionalRunTextures.clear();
@@ -92,34 +63,6 @@ Entity::~Entity()
     mDirectionalAttackTextures.clear();
 }
 
-void Entity::setTurnAroundAnimation(
-    const char *textureFilepath,
-    Vector2 spriteSheetDimensions,
-    std::vector<int> animationFrames)
-{
-    UnloadTexture(mTurnAroundTexture);
-    mTurnAroundTexture = LoadTexture(textureFilepath);
-    mTurnAroundSpriteSheetDimensions = spriteSheetDimensions;
-    mTurnAroundAnimationFrames = animationFrames;
-    mFlipWithDirection = true;
-}
-
-void Entity::setIdleAnimation(
-    const char *textureFilepath,
-    Vector2 spriteSheetDimensions,
-    std::vector<int> animationFrames,
-    int frameSpeed)
-{
-    UnloadTexture(mIdleTexture);
-    mIdleTexture = LoadTexture(textureFilepath);
-    mIdleSpriteSheetDimensions = spriteSheetDimensions;
-    mIdleAnimationFrames = animationFrames;
-    mIdleFrameSpeed = frameSpeed > 0 ? frameSpeed : DEFAULT_FRAME_SPEED;
-    mIdleAnimationFrame = 0;
-    mIdleAnimationTime = 0.0f;
-    mIsIdleAnimating = false;
-}
-
 void Entity::setDirectionalRunAnimations(
     const std::map<Direction, const char *> &texturePaths,
     Vector2 spriteSheetDimensions,
@@ -127,14 +70,8 @@ void Entity::setDirectionalRunAnimations(
     int frameSpeed)
 {
     loadDirectionalTextureMap(mDirectionalRunTextures, texturePaths);
-    mUseDirectionalSheets = true;
-    mTextureType = ATLAS;
     mSpriteSheetDimensions = spriteSheetDimensions;
-    mAnimationAtlas[UP] = animationFrames;
-    mAnimationAtlas[DOWN] = animationFrames;
-    mAnimationAtlas[LEFT] = animationFrames;
-    mAnimationAtlas[RIGHT] = animationFrames;
-    mAnimationIndices = animationFrames;
+    mRunAnimationFrames = animationFrames;
     mFrameSpeed = frameSpeed > 0 ? frameSpeed : DEFAULT_FRAME_SPEED;
     mCurrentFrameIndex = 0;
     mAnimationTime = 0.0f;
@@ -312,16 +249,6 @@ Rectangle Entity::getAttackHitbox() const
     }
 }
 
-void Entity::startTurnAround()
-{
-    if (mTurnAroundAnimationFrames.empty())
-        return;
-
-    mIsTurningAround = true;
-    mTurnAroundFrameIndex = 0;
-    mTurnAroundAnimationTime = 0.0f;
-}
-
 // Resolve vertical collisions with other entities
 void Entity::checkCollisionY(
     Entity *collidableEntities, int collisionCheckCount)
@@ -348,13 +275,11 @@ void Entity::checkCollisionY(
             {
                 mPosition.y -= yOverlap;
                 mVelocity.y = 0;
-                mIsCollidingBottom = true;
             }
             else if (mVelocity.y < 0)
             {
                 mPosition.y += yOverlap;
                 mVelocity.y = 0;
-                mIsCollidingTop = true;
             }
         }
     }
@@ -392,15 +317,11 @@ void Entity::checkCollisionX(
             {
                 mPosition.x -= xOverlap;
                 mVelocity.x = 0;
-
-                mIsCollidingRight = true;
             }
             else if (mVelocity.x < 0)
             {
                 mPosition.x += xOverlap;
                 mVelocity.x = 0;
-
-                mIsCollidingLeft = true;
             }
         }
     }
@@ -436,7 +357,6 @@ void Entity::checkCollisionY(Map *map)
     {
         mPosition.y += yOverlap; // push down
         mVelocity.y = 0.0f;
-        mIsCollidingTop = true;
     }
 
     // Stop downward motion at a solid tile
@@ -447,7 +367,6 @@ void Entity::checkCollisionY(Map *map)
     {
         mPosition.y -= yOverlap;
         mVelocity.y = 0.0f;
-        mIsCollidingBottom = true;
     }
 }
 
@@ -481,7 +400,6 @@ void Entity::checkCollisionX(Map *map)
     {
         mPosition.x -= xOverlap * 1.01f;
         mVelocity.x = 0.0f;
-        mIsCollidingRight = true;
     }
 
     // Stop leftward motion at a solid tile
@@ -492,7 +410,6 @@ void Entity::checkCollisionX(Map *map)
     {
         mPosition.x += xOverlap * 1.01f;
         mVelocity.x = 0.0f;
-        mIsCollidingLeft = true;
     }
 }
 
@@ -515,10 +432,7 @@ bool Entity::isColliding(Entity *other) const
 // Advance the current movement animation
 void Entity::animate(float deltaTime)
 {
-    if (!mUseDirectionalSheets && mAnimationAtlas.find(mDirection) != mAnimationAtlas.end())
-        mAnimationIndices = mAnimationAtlas.at(mDirection);
-
-    if (mAnimationIndices.empty())
+    if (mRunAnimationFrames.empty())
         return;
 
     mAnimationTime += deltaTime;
@@ -528,7 +442,7 @@ void Entity::animate(float deltaTime)
     {
         mAnimationTime -= secondsPerFrame;
         mCurrentFrameIndex = (mCurrentFrameIndex + 1) %
-                             static_cast<int>(mAnimationIndices.size());
+                             static_cast<int>(mRunAnimationFrames.size());
     }
 }
 
@@ -545,28 +459,6 @@ void Entity::animateIdle(float deltaTime)
         mIdleAnimationTime -= secondsPerFrame;
         mIdleAnimationFrame = (mIdleAnimationFrame + 1) %
                               static_cast<int>(mIdleAnimationFrames.size());
-    }
-}
-
-void Entity::animateTurnAround(float deltaTime)
-{
-    mTurnAroundAnimationTime += deltaTime;
-    const float secondsPerFrame = 1.0f / mFrameSpeed;
-
-    while (mTurnAroundAnimationTime >= secondsPerFrame && mIsTurningAround)
-    {
-        mTurnAroundAnimationTime -= secondsPerFrame;
-        mTurnAroundFrameIndex++;
-
-        if (mTurnAroundFrameIndex >=
-            static_cast<int>(mTurnAroundAnimationFrames.size()))
-        {
-            mIsTurningAround = false;
-            mTurnAroundFrameIndex = 0;
-            mTurnAroundAnimationTime = 0.0f;
-            mCurrentFrameIndex = 0;
-            mAnimationTime = 0.0f;
-        }
     }
 }
 
@@ -640,16 +532,6 @@ void Entity::displayCollider()
         GREEN);
 }
 
-void Entity::AIWander()
-{
-    if (mIsCollidingLeft)
-        moveRight();
-    else if (mIsCollidingRight)
-        moveLeft();
-    else if (mMovement.x == 0.0f)
-        moveLeft();
-}
-
 void Entity::AIFollow(Entity *target)
 {
     if (target == nullptr)
@@ -661,37 +543,26 @@ void Entity::AIFollow(Entity *target)
         if (Vector2Distance(mPosition, target->getPosition()) < 250.0f)
             mAIState = FOLLOWING;
         break;
-    case WALKING:
     case FOLLOWING:
-        if (mIsTopDown)
-        {
-            // Top-down followers normalize the direction toward the target on both axes
-            const Vector2 targetPosition = target->getPosition();
-            const Vector2 difference = {
-                targetPosition.x - mPosition.x,
-                targetPosition.y - mPosition.y};
-            const float distance = GetLength(difference);
+    {
+        const Vector2 targetPosition = target->getPosition();
+        const Vector2 difference = {
+            targetPosition.x - mPosition.x,
+            targetPosition.y - mPosition.y};
+        const float distance = GetLength(difference);
 
-            if (distance == 0.0f)
-            {
-                mMovement = {0.0f, 0.0f};
-                return;
-            }
-
-            mMovement = {
-                difference.x / distance,
-                difference.y / distance};
-            setDirection(directionFromVector(mMovement, mDirection));
-        }
-        else
+        if (distance == 0.0f)
         {
-            // Side-scrolling followers keep their original left-to-right behavior
-            if (mPosition.x > target->getPosition().x)
-                moveLeft();
-            else
-                moveRight();
+            mMovement = {0.0f, 0.0f};
+            return;
         }
+
+        mMovement = {
+            difference.x / distance,
+            difference.y / distance};
+        setDirection(directionFromVector(mMovement, mDirection));
         break;
+    }
     default:
         break;
     }
@@ -728,9 +599,6 @@ void Entity::AIActivate(Entity *target)
 {
     switch (mAIType)
     {
-    case WANDERER:
-        AIWander();
-        break;
     case FOLLOWER:
         AIFollow(target);
         break;
@@ -755,12 +623,10 @@ void Entity::update(
     if (mEntityType == NPC)
         AIActivate(player);
 
-    resetColliderFlags();
-
     // Update dodge timer before resolving motion
     updateDodge(deltaTime);
 
-    // Flyers ignore gravity and solid map tiles
+    // Flyers move freely while other entities collide with props and solid map tiles
     if (mAIType == FLYER)
     {
         mVelocity = {
@@ -769,9 +635,8 @@ void Entity::update(
         mPosition.x += mVelocity.x * deltaTime;
         mPosition.y += mVelocity.y * deltaTime;
     }
-    else if (mIsTopDown)
+    else
     {
-        // Top-down movement controls both X and Y velocity without gravity
         if (mIsDodging)
         {
             // Ease-out burst speed: fast launch that settles crisply across ~3.4 tiles
@@ -802,31 +667,13 @@ void Entity::update(
         checkCollisionX(collidableEntities, collisionCheckCount);
         checkCollisionX(map);
     }
-    else
-    {
-        mVelocity.x = mMovement.x * mSpeed;
-
-        mVelocity.x += mAcceleration.x * deltaTime;
-        mVelocity.y += mAcceleration.y * deltaTime;
-
-        mPosition.y += mVelocity.y * deltaTime;
-        checkCollisionY(collidableEntities, collisionCheckCount);
-        checkCollisionY(map);
-
-        mPosition.x += mVelocity.x * deltaTime;
-        checkCollisionX(collidableEntities, collisionCheckCount);
-        checkCollisionX(map);
-    }
 
     // Idle animation activates when standing still
-    const bool groundedForIdle = mIsTopDown ? true : mIsCollidingBottom;
     const bool shouldAnimateIdle =
-        mTextureType == ATLAS &&
         !mIdleAnimationFrames.empty() &&
         !mIsAttacking &&
         !mIsDodging &&
-        GetLength(mMovement) == 0.0f &&
-        groundedForIdle;
+        GetLength(mMovement) == 0.0f;
     if (shouldAnimateIdle != mIsIdleAnimating)
     {
         mIsIdleAnimating = shouldAnimateIdle;
@@ -844,11 +691,9 @@ void Entity::update(
         animateAttack(deltaTime);
     else if (mIsDodging)
         mCurrentFrameIndex = 2;
-    else if (mIsTurningAround)
-        animateTurnAround(deltaTime);
     else if (mIsIdleAnimating)
         animateIdle(deltaTime);
-    else if (mTextureType == ATLAS && GetLength(mMovement) != 0 && groundedForIdle)
+    else if (GetLength(mMovement) != 0.0f)
         animate(deltaTime);
 }
 
@@ -857,87 +702,58 @@ void Entity::render()
     if (mEntityStatus == INACTIVE)
         return;
 
-    Rectangle textureArea{};
-    Texture2D texture = mTexture;
+    Texture2D texture{};
+    int frameIndex = 0;
+    Vector2 sheetDimensions{};
+    if (mIsAttacking)
+    {
+        const std::map<Direction, Texture2D>::const_iterator attackTexture =
+            mDirectionalAttackTextures.find(mDirection);
+        if (attackTexture == mDirectionalAttackTextures.end() ||
+            mAttackAnimationFrames.empty())
+            return;
 
-    if (mUseDirectionalSheets)
-    {
-        if (mIsAttacking &&
-            mDirectionalAttackTextures.find(mDirection) != mDirectionalAttackTextures.end())
-        {
-            texture = mDirectionalAttackTextures.at(mDirection);
-            textureArea = getUVRectangle(
-                &texture,
-                mAttackAnimationFrames[mAttackFrameIndex],
-                static_cast<int>(mAttackSpriteSheetDimensions.x),
-                static_cast<int>(mAttackSpriteSheetDimensions.y));
-        }
-        else if (mIsIdleAnimating &&
-                 mDirectionalIdleTextures.find(mDirection) != mDirectionalIdleTextures.end())
-        {
-            texture = mDirectionalIdleTextures.at(mDirection);
-            textureArea = getUVRectangle(
-                &texture,
-                mIdleAnimationFrames[mIdleAnimationFrame],
-                static_cast<int>(mIdleSpriteSheetDimensions.x),
-                static_cast<int>(mIdleSpriteSheetDimensions.y));
-        }
-        else if (mDirectionalRunTextures.find(mDirection) != mDirectionalRunTextures.end())
-        {
-            texture = mDirectionalRunTextures.at(mDirection);
-            textureArea = getUVRectangle(
-                &texture,
-                mAnimationIndices[mCurrentFrameIndex],
-                static_cast<int>(mSpriteSheetDimensions.x),
-                static_cast<int>(mSpriteSheetDimensions.y));
-        }
+        texture = attackTexture->second;
+        frameIndex = mAttackAnimationFrames[mAttackFrameIndex];
+        sheetDimensions = mAttackSpriteSheetDimensions;
     }
-    else if (mIsTurningAround)
+    else if (mIsIdleAnimating)
     {
-        texture = mTurnAroundTexture;
-        textureArea = getUVRectangle(
-            &texture,
-            mTurnAroundAnimationFrames[mTurnAroundFrameIndex],
-            mTurnAroundSpriteSheetDimensions.x,
-            mTurnAroundSpriteSheetDimensions.y);
+        const std::map<Direction, Texture2D>::const_iterator idleTexture =
+            mDirectionalIdleTextures.find(mDirection);
+        if (idleTexture == mDirectionalIdleTextures.end() ||
+            mIdleAnimationFrames.empty())
+            return;
+
+        texture = idleTexture->second;
+        frameIndex = mIdleAnimationFrames[mIdleAnimationFrame];
+        sheetDimensions = mIdleSpriteSheetDimensions;
     }
     else
-        switch (mTextureType)
-        {
-        case SINGLE:
-            // Use the full texture for a single image
-            textureArea = {
-                0.0f, 0.0f,
-                static_cast<float>(mTexture.width),
-                static_cast<float>(mTexture.height)};
-            break;
-        case ATLAS:
-            if (mIsIdleAnimating)
-            {
-                texture = mIdleTexture;
-                textureArea = getUVRectangle(
-                    &texture,
-                    mIdleAnimationFrames[mIdleAnimationFrame],
-                    mIdleSpriteSheetDimensions.x,
-                    mIdleSpriteSheetDimensions.y);
-            }
-            else
-                textureArea = getUVRectangle(
-                    &texture,
-                    mAnimationIndices[mCurrentFrameIndex],
-                    mSpriteSheetDimensions.x,
-                    mSpriteSheetDimensions.y);
-            break;
-        default:
-            break;
-        }
+    {
+        const std::map<Direction, Texture2D>::const_iterator runTexture =
+            mDirectionalRunTextures.find(mDirection);
+        if (runTexture == mDirectionalRunTextures.end() ||
+            mRunAnimationFrames.empty())
+            return;
 
-    if (mFlipWithDirection && mDirection == LEFT)
-        textureArea.width *= -1.0f;
+        texture = runTexture->second;
+        frameIndex = mRunAnimationFrames[mCurrentFrameIndex];
+        sheetDimensions = mSpriteSheetDimensions;
+    }
 
-    // Apply subtle speed stretch and forward lean during a dodge.
+    if (texture.id == 0)
+        return;
+
+    const Rectangle textureArea = getUVRectangle(
+        &texture,
+        frameIndex,
+        static_cast<int>(sheetDimensions.x),
+        static_cast<int>(sheetDimensions.y));
+
+    // Apply a subtle stretch and lean while dashing
     Vector2 drawScale = mScale;
-    float drawAngle = mAngle;
+    float drawAngle = 0.0f;
 
     if (mIsDodging)
     {
@@ -964,7 +780,7 @@ void Entity::render()
         drawScale.x,
         drawScale.y};
 
-    // Rotate and flip around the sprite center
+    // Rotate around the sprite center
     Vector2 originOffset = {
         drawScale.x / 2.0f,
         drawScale.y / 2.0f};

@@ -97,8 +97,6 @@ void initialise()
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Dreg Rush");
     InitAudioDevice();
 
-    gGameProgress.hurtSound = LoadSound("assets/Misc. Sound/Hurt Sound.mp3");
-
     // Store each scene under its named ID
     gLevels[MAIN_MENU] = new MenuScene(ORIGIN, "#1b4998");
     // Create the first boss arena using the shared 1200 by 800 origin
@@ -169,50 +167,28 @@ void processInput()
             return;
         }
 
-        if (player->isTopDown())
-        {
-            // Read horizontal and vertical axes independently so diagonal WASD movement works
-            Vector2 movementInput = {0.0f, 0.0f};
-            if (IsKeyDown(KEY_A))
-                movementInput.x -= 1.0f;
-            if (IsKeyDown(KEY_D))
-                movementInput.x += 1.0f;
-            if (IsKeyDown(KEY_W))
-                movementInput.y -= 1.0f;
-            if (IsKeyDown(KEY_S))
-                movementInput.y += 1.0f;
+        // Read horizontal and vertical axes independently so diagonal WASD movement works
+        Vector2 movementInput = {0.0f, 0.0f};
+        if (IsKeyDown(KEY_A))
+            movementInput.x -= 1.0f;
+        if (IsKeyDown(KEY_D))
+            movementInput.x += 1.0f;
+        if (IsKeyDown(KEY_W))
+            movementInput.y -= 1.0f;
+        if (IsKeyDown(KEY_S))
+            movementInput.y += 1.0f;
 
-            // Update movement only when not mid-dodge (setTopDownMovement guards mIsDodging)
-            player->setTopDownMovement(movementInput);
+        // Update movement only when not mid-dodge
+        player->setTopDownMovement(movementInput);
 
-            // SPACE triggers the fast-paced phantom dodge; J triggers melee attack
-            // (startAttack rejects input automatically while dodging)
-            if (IsKeyPressed(KEY_SPACE))
-                player->startDodge(movementInput);
-            else if (IsKeyPressed(KEY_J))
-                player->startAttack();
-        }
-        else
-        {
-            player->resetMovement();
-
-            if (IsKeyDown(KEY_A))
-                player->moveLeft();
-            else if (IsKeyDown(KEY_D))
-                player->moveRight();
-            else if (IsKeyDown(KEY_S))
-                player->moveDown();
-            else if (IsKeyDown(KEY_W))
-                player->moveUp();
-
-            // Normalize diagonal input to keep its speed consistent
-            if (GetLength(player->getMovement()) > 1.0f)
-                player->normaliseMovement();
-        }
+        // SPACE dodges and J starts a melee attack
+        if (IsKeyPressed(KEY_SPACE))
+            player->startDodge(movementInput);
+        else if (IsKeyPressed(KEY_J))
+            player->startAttack();
     }
     else if (IsKeyPressed(KEY_ENTER))
     {
-        gGameProgress.lives = 5;
         gCurrentScene->requestSceneChange(LEVEL_1);
     }
 }
@@ -267,8 +243,6 @@ void shutdown()
     gLevels.clear();
     gCurrentScene = nullptr;
 
-    UnloadSound(gGameProgress.hurtSound);
-    gGameProgress.hurtSound = {};
     CloseAudioDevice();
     CloseWindow();
 }

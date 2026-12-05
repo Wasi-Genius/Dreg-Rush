@@ -3,29 +3,12 @@
 
 #include "Entity.h"
 
-// Shared map and physics values
-constexpr int SCENE_MAP_COLUMNS = 14,
-              SCENE_MAP_ROWS = 8;
-
-constexpr float SCENE_TILE_SIZE = 75.0f,
-                SCENE_GRAVITY = 981.0f,
-                SCENE_FALL_THRESHOLD = 800.0f;
-
-struct GameProgress
-{
-    int lives = 5;
-    Sound hurtSound{};
-};
-
-extern GameProgress gGameProgress;
-
 // State owned by the active scene
 struct GameState
 {
     Entity *player = nullptr;
     Map *map = nullptr;
     Music bgm{};
-    Sound jumpSound{};
     SceneID nextSceneID = NO_SCENE;
 };
 

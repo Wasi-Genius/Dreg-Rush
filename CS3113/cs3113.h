@@ -6,16 +6,12 @@
 #include "raymath.h"
 #include <iostream>
 #include <math.h>
-#include <time.h>
-#include <stdio.h>
 #include <map>
 #include <vector>
-#include <string>
 
 #define LOG(argument) std::cout << argument << '\n'
 
 enum AppStatus   { TERMINATED, RUNNING };
-enum TextureType { SINGLE, ATLAS       };
 // NO_SCENE keeps scene ID zero available for a real scene
 enum SceneID
 {
@@ -25,9 +21,6 @@ enum SceneID
     LEVEL_1,
     // LEVEL_2 identifies the island boss arena
     LEVEL_2,
-    LEVEL_A,
-    LEVEL_B,
-    LEVEL_C,
     LOSE_SCREEN,
     WIN_SCREEN
 };

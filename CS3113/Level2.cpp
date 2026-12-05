@@ -362,7 +362,6 @@ void Level2::initProtagonist()
 
     mGameState.player = new Entity();
     mGameState.player->setEntityType(PLAYER);
-    mGameState.player->setTopDown(true);
     mGameState.player->setScale({144.0f, 120.0f});
     mGameState.player->setColliderDimensions({30.0f, 24.0f});
     mGameState.player->setColliderOffset({0.0f, 22.0f});
