@@ -7,6 +7,15 @@ Level1::Level1() : Scene{{0.0f, 0.0f}, "#000000"} {}
 Level1::Level1(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
+// Added: count the square animation frames laid out in one row of a sprite sheet.
+// Returns 0 for an unloaded texture so callers can skip drawing safely.
+static int getFrameCount(const Texture2D &texture)
+{
+    if (texture.height <= 0 || texture.width <= 0)
+        return 0;
+    return texture.width / texture.height;
+}
+
 // Release resources when the Level1 object is destroyed
 Level1::~Level1()
 {
@@ -460,7 +469,6 @@ void Level1::initialise()
 }
 
 // Update music, protagonist movement/actions, and arena collisions each fixed step
-
 void Level1::update(float deltaTime)
 {
     UpdateMusicStream(mGameState.bgm);
@@ -473,10 +481,10 @@ void Level1::update(float deltaTime)
     // mGameState.map is the walkable floor so it is NOT passed for solid collision
 
     const bool bossCanBlockPlayer =
-    mBoss != nullptr &&
-    !mBossDefeated &&
-    mBoss->isActive() &&
-    !mGameState.player->isDodging();
+        mBoss != nullptr &&
+        !mBossDefeated &&
+        mBoss->isActive() &&
+        !mGameState.player->isDodging();
 
     if (bossCanBlockPlayer)
     {
@@ -532,7 +540,6 @@ void Level1::update(float deltaTime)
 }
 
 // Draw every arena layer back-to-front, followed by the protagonist, using the dodge shader when the protagonist is dashing
-
 void Level1::render()
 {
     // Clear the screen to the scene's configured background color
@@ -592,83 +599,77 @@ void Level1::render()
 void Level1::renderHUD()
 {
     // Skip drawing if the player or the texture hasn't been loaded yet
-    if (mGameState.player == nullptr)
-        return;
-    if (mPlayerHealthBar.id == 0)
+    if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
-    // The source image is 64x128 px (full bar = fully filled, top to bottom)
-    // We show only the top portion that matches the current health ratio:
-    //   healthRatio = 1.0 -> full bar visible
-    //   healthRatio = 0.5 -> top half visible (bottom half cropped away)
-    //   healthRatio = 0.0 -> nothing visible
-    const float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
-
-    // How many pixels of the 128-px-tall source image we actually want to sample
-    // Source rectangle: top-left of the image, full width, cropped height
-    // Drawing from the top down means a full bar stays at the top and shrinks downward
-    const float sourceBarTop = 75.0f;
-    const float sourceBarBottom = 116.0f;
-    const float sourceBarHeight = sourceBarBottom - sourceBarTop;
-    const float sourceFillHeight = sourceBarHeight * healthRatio;
-    // Scale the bar 2x on screen so it's easier to read (64->128 wide, 128->256 tall)
-    // The destination height is also scaled by healthRatio so the bar shrinks from the top down
+    // Changed: the Protag.png layout is now described by named values instead of guessed numbers.
+    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
+    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule.
     const float displayScale = 2.0f;
-    const float displayHeight = static_cast<float>(mPlayerHealthBar.height) * displayScale;
+    const float frameSourceWidth = 50.0f;
+    const float fillSourceX = 50.0f;
+    const float fillSourceTop = 70.0f;
+    const float fillFullWidth = 11.0f;
+    const float fillFullHeight = 51.0f;
+    const float tubeOffsetX = 27.0f;
+
+    // Changed: the ratio is clamped so a negative or overflowing health value cannot draw outside the tube.
+    float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
+    if (healthRatio < 0.0f)
+        healthRatio = 0.0f;
+    if (healthRatio > 1.0f)
+        healthRatio = 1.0f;
 
     // Screen-space position: 14 px from left and top edges so it clears the window border
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    const Rectangle artworkSource = {
-        0.0f,                                       // x in texture
-        0.0f,                                       // y in texture (always start at top)
-        50.0f,                                      // full 64 px wide
-        static_cast<float>(mPlayerHealthBar.height) // shrinks as HP drops
-    };
-    // Destination rectangle on the actual screen (NOT the game world)
-    const Rectangle artworkDestination = {
-        screenX,                      // left edge of the bar on screen
-        screenY,                      // top edge of the bar on screen
-        artworkSource.width * displayScale, // 128 px wide on screen
-        displayHeight                 // shrinks from full 256 px down to 0 as HP falls
-    };
-    // Draw the cropped source portion of the health bar stretched into the destination rect
-    DrawTexturePro(
-        mPlayerHealthBar,
-        artworkSource,
-        artworkDestination,
-        {0.0f, 0.0f},
-        0.0f,
-        WHITE
-    );
-
-    const float fillDisplayHeight = sourceFillHeight * displayScale;
-    if (fillDisplayHeight > 0.0f)
+    // Changed: the fill is drawn first so the frame's glass edges and cup sit on top of it.
+    // Added: the fill is cropped from its top, so the red level drops toward the cup as health falls.
+    const float fillSourceHeight = fillFullHeight * healthRatio;
+    if (fillSourceHeight > 0.0f)
     {
+        const float cropTop = fillSourceTop + fillFullHeight - fillSourceHeight;
         const Rectangle fillSource = {
-            52.0f,
-            sourceBarBottom - sourceFillHeight,
-            7.0f,
-            sourceFillHeight
-        };
+            fillSourceX,
+            cropTop,
+            fillFullWidth,
+            fillSourceHeight};
+        // Changed: the fill keeps its natural 11 px width and sits at the tube's x offset in the frame.
         const Rectangle fillDestination = {
-            screenX + 29.0f * displayScale,
-            screenY + sourceBarBottom * displayScale - fillDisplayHeight,
-            7.0f * displayScale,
-            fillDisplayHeight
-        };
+            screenX + tubeOffsetX * displayScale,
+            screenY + cropTop * displayScale,
+            fillFullWidth * displayScale,
+            fillSourceHeight * displayScale};
         DrawTexturePro(
             mPlayerHealthBar,
             fillSource,
             fillDestination,
             {0.0f, 0.0f},
             0.0f,
-            WHITE
-        );
+            WHITE);
     }
 
-    // Draw Teal Rock's health bar at the bottom of the screen
+    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it.
+    const Rectangle frameSource = {
+        0.0f,
+        0.0f,
+        frameSourceWidth,
+        static_cast<float>(mPlayerHealthBar.height)};
+    const Rectangle frameDestination = {
+        screenX,
+        screenY,
+        frameSourceWidth * displayScale,
+        frameSource.height * displayScale};
+    DrawTexturePro(
+        mPlayerHealthBar,
+        frameSource,
+        frameDestination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
+
+    // Draw the boss health bar at the bottom of the screen
     renderBossHealthBar();
 }
 
@@ -723,7 +724,7 @@ void Level1::initBoss()
     mBoss->setDirection(DOWN);
 
     // Reset boss combat state whenever this scene is initialized
-    mBossHealth = 200.0f;
+    mBossHealth = BOSS_MAX_HEALTH;
     mBossAttackTimer = 0.0f;
     mBossAttackCooldown = 0.0f;
     mBossFootstepTimer = 0.0f;
@@ -765,7 +766,8 @@ void Level1::updateBoss(float deltaTime)
 
         if (attackOverlapsBoss)
         {
-            mBossHealth -= 10.0f;
+            // Changed: the damage per player hit is now a named constant.
+            mBossHealth -= PLAYER_HIT_DAMAGE;
             if (mBossHealth < 0.0f)
                 mBossHealth = 0.0f;
             mBossPlayerHitApplied = true;
@@ -789,8 +791,9 @@ void Level1::updateBoss(float deltaTime)
         mBossAttackTimer += deltaTime;
         updateBossAnimation(deltaTime, false);
 
-        const Texture2D attackTexture = getBossAnimationTexture();
-        if (attackTexture.height <= 0 || attackTexture.width <= 0)
+        // Changed: the frame count comes from the shared helper.
+        const int attackFrameCount = getFrameCount(getBossAnimationTexture());
+        if (attackFrameCount <= 0)
         {
             LOG("Teal Rock attack sprite sheet could not be loaded");
             setBossAnimation(BOSS_IDLE);
@@ -798,8 +801,7 @@ void Level1::updateBoss(float deltaTime)
             mBossAttackCooldown = 0.25f;
             return;
         }
-        const int attackFrameCount = attackTexture.width / attackTexture.height;
-        const float attackDuration = attackFrameCount / 10.0f;
+        const float attackDuration = attackFrameCount / BOSS_ANIMATION_FPS;
 
         // Resolve the attack once near the middle of its animation
         if (!mBossAttackHitApplied &&
@@ -808,7 +810,7 @@ void Level1::updateBoss(float deltaTime)
             mBossAttackHitApplied = true;
             if (bossAttackHitsPlayer())
             {
-                const float damage = mBossAnimation == BOSS_STOMP ? 20.0f : 40.0f;
+                const float damage = mBossAnimation == BOSS_STOMP ? BOSS_STOMP_DAMAGE : BOSS_SWIPE_DAMAGE;
                 if (mGameState.player->takeDamage(damage))
                     mGameState.nextSceneID = LOSE_SCREEN;
             }
@@ -854,7 +856,7 @@ void Level1::updateBoss(float deltaTime)
     if (mBossAttackCooldown > 0.0f)
         mBossAttackCooldown -= deltaTime;
     if (mBossAttackCooldown <= 0.0f &&
-        Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < 75.0f)
+        Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < BOSS_ATTACK_TRIGGER_DISTANCE)
     {
         mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
         const unsigned int attackChoice = (mBossRandomState >> 16) & 1u;
@@ -907,12 +909,12 @@ void Level1::setBossAnimation(BossAnimation animation)
 // Advance through frames at ten frames per second and optionally loop the sheet
 void Level1::updateBossAnimation(float deltaTime, bool loops)
 {
-    const Texture2D texture = getBossAnimationTexture();
-    if (texture.height <= 0)
+    // Changed: the frame count and frame rate use the shared helper and constant.
+    const int frameCount = getFrameCount(getBossAnimationTexture());
+    if (frameCount <= 0)
         return;
 
-    const int frameCount = texture.width / texture.height;
-    const float frameDuration = 1.0f / 10.0f;
+    const float frameDuration = 1.0f / BOSS_ANIMATION_FPS;
     mBossAnimationTime += deltaTime;
 
     while (mBossAnimationTime >= frameDuration)
@@ -987,10 +989,8 @@ void Level1::renderBoss()
         return;
 
     const Texture2D texture = getBossAnimationTexture();
-    if (texture.height <= 0)
-        return;
-
-    const int frameCount = texture.width / texture.height;
+    // Changed: the frame count comes from the shared helper.
+    const int frameCount = getFrameCount(texture);
     if (frameCount <= 0)
         return;
     if (mBossAnimationFrame >= frameCount)
@@ -1014,51 +1014,73 @@ void Level1::renderBoss()
         WHITE);
 }
 
-// Draw Teal Rock's boss bar frame plus a health-scaled fill inside its open center
+// Changed: draw Teal Rock's boss bar with the fill behind the frame, using exact coordinates from Boss 1.png.
+// The 128x64 sheet holds the thorn frame in y 0 to 43 and a loose fill strip at x 32 to 115, y 48 to 61.
 void Level1::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
         return;
 
     const float displayScale = 2.0f;
+    const float frameSourceHeight = 44.0f;
     const float displayWidth = mBossHealthBar.width * displayScale;
-    const float displayHeight = 44.0f * displayScale;
+    const float displayHeight = frameSourceHeight * displayScale;
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
-    const Rectangle fullSource = {
+
+    // Added: the fill strip is 14 px tall and its usable width stops at x 113 so it stays inside the thorns.
+    const float fillSourceX = 32.0f;
+    const float fillSourceY = 48.0f;
+    const float fillFullWidth = 82.0f;
+    const float fillHeight = 14.0f;
+    // Added: the strip is centered on the frame's open center, which is about y 21.
+    const float fillDestinationOffsetY = 16.0f;
+
+    // Added: the ratio is clamped so the fill never draws past the frame.
+    float healthRatio = mBossHealth / BOSS_MAX_HEALTH;
+    if (healthRatio < 0.0f)
+        healthRatio = 0.0f;
+    if (healthRatio > 1.0f)
+        healthRatio = 1.0f;
+
+    // Changed: the fill is drawn first, cropped from the left, so the thorns overlap its edges.
+    // Its source and destination heights now match, so it is no longer stretched.
+    const float fillSourceWidth = fillFullWidth * healthRatio;
+    if (fillSourceWidth > 0.0f)
+    {
+        const Rectangle fillSource = {
+            fillSourceX,
+            fillSourceY,
+            fillSourceWidth,
+            fillHeight};
+        const Rectangle fillDestination = {
+            screenX + fillSourceX * displayScale,
+            screenY + fillDestinationOffsetY * displayScale,
+            fillSourceWidth * displayScale,
+            fillHeight * displayScale};
+        DrawTexturePro(
+            mBossHealthBar,
+            fillSource,
+            fillDestination,
+            {0.0f, 0.0f},
+            0.0f,
+            WHITE);
+    }
+
+    const Rectangle frameSource = {
         0.0f,
         0.0f,
         static_cast<float>(mBossHealthBar.width),
-        44.0f};
-    const Rectangle fullDestination = {
+        frameSourceHeight};
+    const Rectangle frameDestination = {
         screenX,
         screenY,
         displayWidth,
         displayHeight};
-
     DrawTexturePro(
         mBossHealthBar,
-        fullSource,
-        fullDestination,
-        {0.0f, 0.0f},
-        0.0f,
-        WHITE);
-
-    const float healthRatio = mBossHealth / 200.0f;
-    const float fillSourceWidth = 84.0f * healthRatio;
-    if (fillSourceWidth <= 0.0f)
-        return;
-
-    const Rectangle fillSource = {34.0f, 52.0f, fillSourceWidth, 5.0f};
-    const Rectangle fillDestination = {
-        screenX + 34.0f * displayScale,
-        screenY + 19.0f * displayScale,
-        fillSourceWidth * displayScale,
-        7.0f * displayScale};
-    DrawTexturePro(
-        mBossHealthBar,
-        fillSource,
-        fillDestination,
+        frameSource,
+        frameDestination,
         {0.0f, 0.0f},
         0.0f,
         WHITE);

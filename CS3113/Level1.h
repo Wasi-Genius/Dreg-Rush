@@ -31,6 +31,14 @@ private:
     // 4 pillar bases + 2 lantern bases + 1 south entrance gate blocker + boss
     static constexpr int LEVEL_1_OBSTACLE_COUNT = 8;
 
+    // Added: boss tuning values that used to be hard-coded inside updateBoss and the animation code.
+    static constexpr float BOSS_MAX_HEALTH = 200.0f;
+    static constexpr float PLAYER_HIT_DAMAGE = 10.0f;
+    static constexpr float BOSS_STOMP_DAMAGE = 20.0f;
+    static constexpr float BOSS_SWIPE_DAMAGE = 40.0f;
+    static constexpr float BOSS_ATTACK_TRIGGER_DISTANCE = 75.0f;
+    static constexpr float BOSS_ANIMATION_FPS = 10.0f;
+
     // Flat row-major tile-ID arrays (index = row * LEVEL_1_MAP_COLUMNS + column).
     // Tile ID 0 means empty/transparent; IDs >= 1 are 1-based cells in the atlas.
     unsigned int mGrassData[LEVEL_1_MAP_CELLS] = {};
@@ -78,7 +86,8 @@ private:
     Sound mBossAttackSound{};
     Sound mBossFootstepSound{};
     // Boss health and action timers use the fixed scene timestep
-    float mBossHealth = 200.0f;
+    // Changed: the starting health now comes from BOSS_MAX_HEALTH.
+    float mBossHealth = BOSS_MAX_HEALTH;
     float mBossAttackTimer = 0.0f;
     float mBossAttackCooldown = 0.0f;
     float mBossFootstepTimer = 0.0f;

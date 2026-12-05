@@ -964,62 +964,78 @@ void Level2::renderBoss()
 // Draw the player health bar in screen space
 void Level2::renderHUD()
 {
-    if (mGameState.player != nullptr && mPlayerHealthBar.id != 0)
+    // Skip drawing if the player or the texture hasn't been loaded yet
+    if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
+        return;
+
+    // Changed: the Protag.png layout is now described by named values instead of guessed numbers.
+    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
+    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule.
+    const float displayScale = 2.0f;
+    const float frameSourceWidth = 50.0f;
+    const float fillSourceX = 50.0f;
+    const float fillSourceTop = 70.0f;
+    const float fillFullWidth = 11.0f;
+    const float fillFullHeight = 51.0f;
+    const float tubeOffsetX = 27.0f;
+
+    // Changed: the ratio is clamped so a negative or overflowing health value cannot draw outside the tube.
+    float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
+    if (healthRatio < 0.0f)
+        healthRatio = 0.0f;
+    if (healthRatio > 1.0f)
+        healthRatio = 1.0f;
+
+    // Screen-space position: 14 px from left and top edges so it clears the window border
+    const float screenX = 14.0f;
+    const float screenY = 14.0f;
+
+    // Changed: the fill is drawn first so the frame's glass edges and cup sit on top of it.
+    // Added: the fill is cropped from its top, so the red level drops toward the cup as health falls.
+    const float fillSourceHeight = fillFullHeight * healthRatio;
+    if (fillSourceHeight > 0.0f)
     {
-        const float healthRatio =
-            mGameState.player->getHealth() / mGameState.player->getMaxHealth();
-        const float sourceBarTop = 75.0f;
-        const float sourceBarBottom = 116.0f;
-        const float sourceBarHeight = sourceBarBottom - sourceBarTop;
-        const float sourceFillHeight = sourceBarHeight * healthRatio;
-        const float displayScale = 2.0f;
-        const float displayHeight =
-            static_cast<float>(mPlayerHealthBar.height) * displayScale;
-
-        const float screenX = 14.0f;
-        const float screenY = 14.0f;
-
-        const Rectangle artworkSource = {
-            0.0f,
-            0.0f,
-            50.0f,
-            static_cast<float>(mPlayerHealthBar.height)};
-        const Rectangle artworkDestination = {
-            screenX,
-            screenY,
-            artworkSource.width * displayScale,
-            displayHeight};
+        const float cropTop = fillSourceTop + fillFullHeight - fillSourceHeight;
+        const Rectangle fillSource = {
+            fillSourceX,
+            cropTop,
+            fillFullWidth,
+            fillSourceHeight};
+        // Changed: the fill keeps its natural 11 px width and sits at the tube's x offset in the frame.
+        const Rectangle fillDestination = {
+            screenX + tubeOffsetX * displayScale,
+            screenY + cropTop * displayScale,
+            fillFullWidth * displayScale,
+            fillSourceHeight * displayScale};
         DrawTexturePro(
             mPlayerHealthBar,
-            artworkSource,
-            artworkDestination,
+            fillSource,
+            fillDestination,
             {0.0f, 0.0f},
             0.0f,
             WHITE);
-
-        const float fillDisplayHeight = sourceFillHeight * displayScale;
-        if (fillDisplayHeight > 0.0f)
-        {
-            const Rectangle fillSource = {
-                52.0f,
-                sourceBarBottom - sourceFillHeight,
-                7.0f,
-                sourceFillHeight};
-            const Rectangle fillDestination = {
-                screenX + 29.0f * displayScale,
-                screenY + sourceBarBottom * displayScale - fillDisplayHeight,
-                7.0f * displayScale,
-                fillDisplayHeight};
-            DrawTexturePro(
-                mPlayerHealthBar,
-                fillSource,
-                fillDestination,
-                {0.0f, 0.0f},
-                0.0f,
-                WHITE);
-        }
     }
 
+    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it.
+    const Rectangle frameSource = {
+        0.0f,
+        0.0f,
+        frameSourceWidth,
+        static_cast<float>(mPlayerHealthBar.height)};
+    const Rectangle frameDestination = {
+        screenX,
+        screenY,
+        frameSourceWidth * displayScale,
+        frameSource.height * displayScale};
+    DrawTexturePro(
+        mPlayerHealthBar,
+        frameSource,
+        frameDestination,
+        {0.0f, 0.0f},
+        0.0f,
+        WHITE);
+
+    // Draw the boss health bar at the bottom of the screen
     renderBossHealthBar();
 }
 
