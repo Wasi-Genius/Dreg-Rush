@@ -1,5 +1,8 @@
 #include "Level2.h"
 
+// Added: sinf drives the drifting water ripples
+#include <math.h>
+
 // Create the scene with default world coordinates and background color
 Level2::Level2() : Scene{{0.0f, 0.0f}, "#153b5c"} {}
 
@@ -45,7 +48,7 @@ Vector2 Level2::getTileTopLeft(int row, int column) const
         mGameState.map->getTopBoundary() + row * LEVEL_2_TILE_SIZE};
 }
 
-// Start with water in every cell so it also fills the island's rounded corners
+// Start with water in every cell so it also fills the area around the island
 void Level2::buildWaterData()
 {
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
@@ -53,14 +56,15 @@ void Level2::buildWaterData()
 }
 
 // Define the island floor and clear its cells from water collision
+// Changed: the loops now use the island bound constants instead of hard-coded numbers
 void Level2::buildIslandFloorData()
 {
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
         mIslandFloorData[i] = 0;
 
-    for (int row = 2; row <= 10; row++)
+    for (int row = ISLAND_FIRST_ROW; row <= ISLAND_LAST_ROW; row++)
     {
-        for (int column = 2; column <= 16; column++)
+        for (int column = ISLAND_FIRST_COLUMN; column <= ISLAND_LAST_COLUMN; column++)
         {
             setTile(mIslandFloorData, row, column, 1);
             setTile(mWaterData, row, column, 0);
@@ -68,20 +72,91 @@ void Level2::buildIslandFloorData()
     }
 }
 
-// Tile the water with an exact crop from the blue water center in the atlas
+// Added: place every decoration and create narrow colliders for solid prop bases
+// Props are listed from the smallest anchor row to the largest so they draw back to front
+// Each source rectangle is a tight crop of the sprite in the Fall Tileset atlas
+void Level2::buildPropData()
+{
+    mProps.clear();
+
+    // Tent, chest, and sack form a camp along the north shore
+    mProps.push_back({{192.0f, 192.0f, 96.0f, 126.0f}, 9.5f, 4.0f, 1});
+    mProps.push_back({{32.0f, 22.0f, 32.0f, 36.0f}, 7.6f, 4.3f, 1});
+    mProps.push_back({{288.0f, 276.0f, 32.0f, 42.0f}, 11.4f, 4.3f, 1});
+
+    // A green tree on left north
+    mProps.push_back({{0.0f, 160.0f, 96.0f, 122.0f}, 3.5f, 4.3f, 1});
+    // Autumn tree on right north
+    mProps.push_back({{96.0f, 160.0f, 96.0f, 122.0f}, 15.5f, 4.3f, 1});
+
+    // Flowers, a stump, and tall grass fill the upper meadow
+    mProps.push_back({{384.0f, 32.0f, 32.0f, 28.0f}, 12.4f, 5.4f, 1});
+    mProps.push_back({{356.0f, 64.0f, 28.0f, 28.0f}, 7.0f, 5.6f, 1});
+    mProps.push_back({{214.0f, 136.0f, 42.0f, 50.0f}, 5.3f, 6.2f, 1});
+    mProps.push_back({{320.0f, 34.0f, 32.0f, 60.0f}, 13.0f, 6.3f, 1});
+
+    // The animated campfire sits at the center of the island with a log bench beside it
+    mProps.push_back({{352.0f, 110.0f, 32.0f, 44.0f}, 9.5f, 6.8f, 3});
+    mProps.push_back({{256.0f, 66.0f, 62.0f, 26.0f}, 7.3f, 7.1f, 1});
+    mProps.push_back({{416.0f, 2.0f, 32.0f, 56.0f}, 11.0f, 7.2f, 1});
+
+    // Berries, cattails, rocks, and a bush decorate the lower meadow
+    mProps.push_back({{192.0f, 322.0f, 30.0f, 28.0f}, 13.9f, 7.4f, 1});
+    mProps.push_back({{160.0f, 320.0f, 32.0f, 56.0f}, 4.6f, 8.4f, 1});
+    mProps.push_back({{196.0f, 4.0f, 56.0f, 56.0f}, 12.4f, 9.0f, 1});
+    mProps.push_back({{132.0f, 10.0f, 26.0f, 18.0f}, 5.8f, 9.2f, 1});
+    mProps.push_back({{352.0f, 32.0f, 32.0f, 30.0f}, 6.6f, 9.3f, 1});
+
+    // Two bare trees stand on the south beach
+    mProps.push_back({{4.0f, 70.0f, 82.0f, 84.0f}, 3.4f, 10.4f, 1});
+    mProps.push_back({{96.0f, 64.0f, 86.0f, 90.0f}, 15.6f, 10.4f, 1});
+
+    // Keep only the trunks and bases solid instead of blocking whole map tiles
+    const float solidPropBases[LEVEL_2_SOLID_PROP_COUNT][4] = {
+        {9.5f, 4.0f, 48.0f, 18.0f},
+        {7.6f, 4.3f, 20.0f, 14.0f},
+        {11.4f, 4.3f, 18.0f, 14.0f},
+        {3.5f, 4.3f, 20.0f, 16.0f},
+        {15.5f, 4.3f, 20.0f, 16.0f},
+        {5.3f, 6.2f, 24.0f, 14.0f},
+        {9.5f, 6.8f, 22.0f, 12.0f},
+        {7.3f, 7.1f, 46.0f, 14.0f},
+        {12.4f, 9.0f, 36.0f, 24.0f},
+        {3.4f, 10.4f, 18.0f, 14.0f},
+        {15.6f, 10.4f, 18.0f, 14.0f}};
+
+    const float mapLeft = mGameState.map->getLeftBoundary();
+    const float mapTop = mGameState.map->getTopBoundary();
+    for (int i = 0; i < LEVEL_2_SOLID_PROP_COUNT; i++)
+    {
+        const float colliderHeight = solidPropBases[i][3];
+        mPropColliders[i].setEntityType(BLOCK);
+        mPropColliders[i].setPosition({
+            mapLeft + solidPropBases[i][0] * LEVEL_2_TILE_SIZE,
+            mapTop + solidPropBases[i][1] * LEVEL_2_TILE_SIZE - colliderHeight / 2.0f});
+        mPropColliders[i].setColliderDimensions({
+            solidPropBases[i][2],
+            colliderHeight});
+        mPropColliders[i].setColliderOffset({0.0f, 0.0f});
+        mPropColliders[i].activate();
+    }
+}
+
+// Tile the water with a flat crop from the blue pond center in the atlas
+// Changed: only cells equal to 1 are water now because solid props also use nonzero values
 void Level2::renderWaterLayer()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
         return;
 
-    const Rectangle waterSource = {800.0f, 32.0f, 16.0f, 16.0f};
+    const Rectangle waterSource = {768.0f, 32.0f, 32.0f, 32.0f};
 
     for (int row = 0; row < LEVEL_2_MAP_ROWS; row++)
     {
         for (int column = 0; column < LEVEL_2_MAP_COLUMNS; column++)
         {
             const int index = row * LEVEL_2_MAP_COLUMNS + column;
-            if (mWaterData[index] == 0)
+            if (mWaterData[index] != 1)
                 continue;
 
             const Vector2 topLeft = getTileTopLeft(row, column);
@@ -101,21 +176,101 @@ void Level2::renderWaterLayer()
     }
 }
 
-// Draw a sand underlayer and the matching shoreline pieces from the atlas
+// Added: scatter pairs of light blue ripple lines over the water and let them drift sideways
+// The source is one light stripe cropped from the waterfall art in the atlas
+void Level2::renderWaterRipples()
+{
+    if (mFallTileset.id == 0 || mGameState.map == nullptr)
+        return;
+
+    const Rectangle rippleSource = {392.0f, 370.0f, 16.0f, 2.0f};
+    const float ripples[][2] = {
+        {1.0f, 0.6f}, {4.0f, 1.2f}, {7.5f, 0.5f}, {12.5f, 1.4f}, {15.5f, 0.7f}, {17.3f, 1.8f}, {0.7f, 4.0f}, {1.2f, 7.5f}, {0.6f, 10.5f}, {17.5f, 5.0f}, {17.8f, 8.5f}, {17.2f, 10.8f}, {2.5f, 11.8f}, {6.5f, 12.3f}, {10.5f, 11.6f}, {14.0f, 12.2f}, {16.5f, 11.9f}};
+    const int rippleCount = sizeof(ripples) / sizeof(ripples[0]);
+    const float time = static_cast<float>(GetTime());
+    const Vector2 mapTopLeft = getTileTopLeft(0, 0);
+
+    for (int i = 0; i < rippleCount; i++)
+    {
+        // Each ripple uses its index as a phase so they do not all move together
+        const float drift = sinf(time * 1.2f + i * 1.7f) * 8.0f;
+        const float x = mapTopLeft.x + ripples[i][0] * LEVEL_2_TILE_SIZE + drift;
+        const float y = mapTopLeft.y + ripples[i][1] * LEVEL_2_TILE_SIZE;
+
+        const Rectangle firstDestination = {x, y, 32.0f, 4.0f};
+        const Rectangle secondDestination = {x + 20.0f, y + 10.0f, 32.0f, 4.0f};
+        DrawTexturePro(
+            mFallTileset, rippleSource, firstDestination, {0.0f, 0.0f}, 0.0f, WHITE);
+        DrawTexturePro(
+            mFallTileset, rippleSource, secondDestination, {0.0f, 0.0f}, 0.0f, WHITE);
+    }
+}
+
+// Changed: draw the sand island with the 3x3 sand patch in the atlas
+// The patch at x 544, y 0 has scalloped corners and edges, and a plain sand center tile
 void Level2::renderIslandFloorLayers()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
         return;
 
-    const Rectangle groundFillSource = {560.0f, 16.0f, 64.0f, 64.0f};
+    const float sandPatchX = 544.0f;
+    const float sandPatchY = 0.0f;
 
-    for (int row = 0; row < LEVEL_2_MAP_ROWS; row++)
+    for (int row = ISLAND_FIRST_ROW; row <= ISLAND_LAST_ROW; row++)
     {
-        for (int column = 0; column < LEVEL_2_MAP_COLUMNS; column++)
+        for (int column = ISLAND_FIRST_COLUMN; column <= ISLAND_LAST_COLUMN; column++)
         {
-            const int index = row * LEVEL_2_MAP_COLUMNS + column;
-            if (mIslandFloorData[index] == 0)
-                continue;
+            // Pick the left, middle, or right column of the patch, then the top, middle, or bottom row
+            const float patchColumn =
+                column == ISLAND_FIRST_COLUMN ? 0.0f : column == ISLAND_LAST_COLUMN ? 2.0f
+                                                                                    : 1.0f;
+            const float patchRow =
+                row == ISLAND_FIRST_ROW ? 0.0f : row == ISLAND_LAST_ROW ? 2.0f
+                                                                        : 1.0f;
+
+            const Rectangle source = {
+                sandPatchX + patchColumn * 32.0f,
+                sandPatchY + patchRow * 32.0f,
+                32.0f,
+                32.0f};
+            const Vector2 topLeft = getTileTopLeft(row, column);
+            const Rectangle destination = {
+                topLeft.x,
+                topLeft.y,
+                LEVEL_2_TILE_SIZE,
+                LEVEL_2_TILE_SIZE};
+            DrawTexturePro(
+                mFallTileset,
+                source,
+                destination,
+                {0.0f, 0.0f},
+                0.0f,
+                WHITE);
+        }
+    }
+}
+
+// Added: cover the middle of the island with grass tiles chosen by a repeatable pattern
+// The first four tiles are the textured grass squares and the last one is the plain green square
+void Level2::renderGrassLayer()
+{
+    if (mFallTileset.id == 0 || mGameState.map == nullptr)
+        return;
+
+    const Rectangle grassSources[5] = {
+        {256.0f, 0.0f, 32.0f, 32.0f},
+        {288.0f, 0.0f, 32.0f, 32.0f},
+        {352.0f, 0.0f, 32.0f, 32.0f},
+        {384.0f, 0.0f, 32.0f, 32.0f},
+        {256.0f, 32.0f, 32.0f, 32.0f}};
+
+    for (int row = GRASS_FIRST_ROW; row <= GRASS_LAST_ROW; row++)
+    {
+        for (int column = GRASS_FIRST_COLUMN; column <= GRASS_LAST_COLUMN; column++)
+        {
+            // The pattern is fixed so the grass does not flicker between frames
+            const int pattern = (row * 5 + column * 3 + (row ^ column)) % 7;
+            const Rectangle source = pattern < 4 ? grassSources[pattern] : grassSources[4];
 
             const Vector2 topLeft = getTileTopLeft(row, column);
             const Rectangle destination = {
@@ -125,88 +280,58 @@ void Level2::renderIslandFloorLayers()
                 LEVEL_2_TILE_SIZE};
             DrawTexturePro(
                 mFallTileset,
-                groundFillSource,
+                source,
                 destination,
                 {0.0f, 0.0f},
                 0.0f,
                 WHITE);
         }
     }
+}
 
-    const Rectangle topLeftShore = {448.0f, 0.0f, 32.0f, 32.0f};
-    const Rectangle topShore = {480.0f, 0.0f, 32.0f, 32.0f};
-    const Rectangle topRightShore = {512.0f, 0.0f, 32.0f, 32.0f};
-    const Rectangle leftShore = {448.0f, 32.0f, 32.0f, 32.0f};
-    const Rectangle rightShore = {512.0f, 32.0f, 32.0f, 32.0f};
-    const Rectangle bottomLeftShore = {448.0f, 64.0f, 32.0f, 32.0f};
-    const Rectangle bottomShore = {480.0f, 64.0f, 32.0f, 32.0f};
-    const Rectangle bottomRightShore = {512.0f, 64.0f, 32.0f, 32.0f};
+// Added: draw props whose base is above the player's feet, or the ones whose base is below them
+// Props are stored back to front, so each pass keeps the correct overlap order
+void Level2::renderProps(bool inFrontOfPlayer)
+{
+    if (mFallTileset.id == 0 || mGameState.map == nullptr)
+        return;
 
-    for (int column = 2; column <= 16; column++)
+    // Without a player every prop is simply drawn behind
+    const bool hasPlayer = mGameState.player != nullptr;
+    const float playerFeetY = hasPlayer
+                                  ? mGameState.player->getPosition().y + PLAYER_FEET_OFFSET
+                                  : 100000.0f;
+    const float mapTop = mGameState.map->getTopBoundary();
+    const float mapLeft = mGameState.map->getLeftBoundary();
+
+    // The campfire advances one atlas frame about every eighth of a second
+    const int fireFrame = static_cast<int>(GetTime() * 8.0) % 3;
+
+    for (const Prop &prop : mProps)
     {
-        const Rectangle topSource =
-            column == 2 ? topLeftShore :
-            column == 16 ? topRightShore :
-            topShore;
-        const Vector2 topPosition = getTileTopLeft(2, column);
-        const Rectangle topDestination = {
-            topPosition.x,
-            topPosition.y,
-            LEVEL_2_TILE_SIZE,
-            LEVEL_2_TILE_SIZE};
-        DrawTexturePro(
-            mFallTileset,
-            topSource,
-            topDestination,
-            {0.0f, 0.0f},
-            0.0f,
-            WHITE);
+        const float anchorX = mapLeft + prop.column * LEVEL_2_TILE_SIZE;
+        const float anchorY = mapTop + prop.row * LEVEL_2_TILE_SIZE;
 
-        const Rectangle bottomSource =
-            column == 2 ? bottomLeftShore :
-            column == 16 ? bottomRightShore :
-            bottomShore;
-        const Vector2 bottomPosition = getTileTopLeft(10, column);
-        const Rectangle bottomDestination = {
-            bottomPosition.x,
-            bottomPosition.y,
-            LEVEL_2_TILE_SIZE,
-            LEVEL_2_TILE_SIZE};
-        DrawTexturePro(
-            mFallTileset,
-            bottomSource,
-            bottomDestination,
-            {0.0f, 0.0f},
-            0.0f,
-            WHITE);
-    }
+        // A prop is in front of the player when its base is lower on screen than the player's feet
+        const bool propIsInFront = anchorY > playerFeetY;
+        if (propIsInFront != inFrontOfPlayer)
+            continue;
 
-    for (int row = 3; row <= 9; row++)
-    {
-        const Vector2 leftPosition = getTileTopLeft(row, 2);
-        const Rectangle leftDestination = {
-            leftPosition.x,
-            leftPosition.y,
-            LEVEL_2_TILE_SIZE,
-            LEVEL_2_TILE_SIZE};
-        DrawTexturePro(
-            mFallTileset,
-            leftShore,
-            leftDestination,
-            {0.0f, 0.0f},
-            0.0f,
-            WHITE);
+        Rectangle source = prop.source;
+        if (prop.frameCount > 1)
+            source.x += source.width * static_cast<float>(fireFrame % prop.frameCount);
 
-        const Vector2 rightPosition = getTileTopLeft(row, 16);
-        const Rectangle rightDestination = {
-            rightPosition.x,
-            rightPosition.y,
-            LEVEL_2_TILE_SIZE,
-            LEVEL_2_TILE_SIZE};
+        const float width = source.width * LEVEL_2_PROP_SCALE;
+        const float height = source.height * LEVEL_2_PROP_SCALE;
+        const Rectangle destination = {
+            anchorX - width * 0.5f,
+            anchorY - height,
+            width,
+            height};
         DrawTexturePro(
             mFallTileset,
-            rightShore,
-            rightDestination,
+            source,
+            destination,
             {0.0f, 0.0f},
             0.0f,
             WHITE);
@@ -261,7 +386,7 @@ void Level2::initialise()
     buildWaterData();
     buildIslandFloorData();
 
-    // Match the atlas grid to the source image's 32-pixel cells
+    // Changed: the atlas has 26 columns and 15 rows of 32-pixel cells, so the row count is now 15
     mGameState.map = new Map(
         LEVEL_2_MAP_COLUMNS,
         LEVEL_2_MAP_ROWS,
@@ -269,8 +394,11 @@ void Level2::initialise()
         "assets/Tilesets/Fall TIleset.png",
         LEVEL_2_TILE_SIZE,
         26,
-        14,
+        15,
         mOrigin);
+
+    // Added: place props and build their base colliders after map bounds are ready
+    buildPropData();
 
     mFallTileset = LoadTexture("assets/Tilesets/Fall TIleset.png");
     initProtagonist();
@@ -298,13 +426,13 @@ void Level2::update(float deltaTime)
     if (mGameState.player == nullptr)
         return;
 
-    // The map's nonzero water cells block the player from leaving the island
+    // The map blocks water while narrow prop colliders block only solid object bases
     mGameState.player->update(
         deltaTime,
         nullptr,
         mGameState.map,
-        nullptr,
-        0);
+        mPropColliders,
+        LEVEL_2_SOLID_PROP_COUNT);
 
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);
@@ -335,7 +463,7 @@ void Level2::update(float deltaTime)
     }
 }
 
-// Draw water and island ground before drawing the player
+// Changed: draw water, island, and back props, then the player, then the props in front of the player
 void Level2::render()
 {
     ClearBackground(ColorFromHex(mBGColourHexCode));
@@ -359,7 +487,11 @@ void Level2::render()
     }
 
     renderWaterLayer();
+    renderWaterRipples();
     renderIslandFloorLayers();
+    renderGrassLayer();
+    // Added: props whose bases are above the player's feet are drawn first
+    renderProps(false);
 
     if (mDodgeShader.isLoaded())
     {
@@ -372,10 +504,18 @@ void Level2::render()
             mGameState.player->render();
             mDodgeShader.end();
         }
+
+        // Added: props whose bases are below the player's feet are drawn over the player
+        mDodgeShader.setInt("isPlayer", 0);
+        mDodgeShader.begin();
+        renderProps(true);
+        mDodgeShader.end();
     }
-    else if (hasPlayer)
+    else
     {
-        mGameState.player->render();
+        if (hasPlayer)
+            mGameState.player->render();
+        renderProps(true);
     }
 }
 
@@ -447,6 +587,9 @@ void Level2::shutdown()
 
     delete mGameState.map;
     mGameState.map = nullptr;
+
+    // Added: forget the decorations so shutdown stays safe to call twice
+    mProps.clear();
 
     UnloadTexture(mFallTileset);
     mFallTileset = {};
