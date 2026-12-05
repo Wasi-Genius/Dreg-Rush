@@ -45,7 +45,7 @@ Vector2 Level3::getTileTopLeft(int row, int column) const
         mGameState.map->getTopBoundary() + row * LEVEL_3_TILE_SIZE};
 }
 
-// Mark every cell solid, open the courtyard, then close off the cells under the large props.
+// Mark the forest and wall outside the courtyard as solid.
 void Level3::buildSolidData()
 {
     for (int i = 0; i < LEVEL_3_MAP_CELLS; i++)
@@ -57,12 +57,39 @@ void Level3::buildSolidData()
             setTile(mSolidData, row, column, 0);
     }
 
-    // Each pair is a (row, column) cell under a prop base.
-    // The portal mound, the two statues, the four obelisks, the rocks, and the bottom rocks are solid.
-    const int solidCells[][2] = {
-        {4, 8}, {4, 9}, {4, 10}, {4, 6}, {4, 12}, {5, 4}, {5, 14}, {9, 4}, {9, 14}, {6, 1}, {6, 2}, {6, 16}, {6, 17}, {11, 2}, {11, 3}, {11, 15}, {11, 16}};
-    for (const auto &cell : solidCells)
-        setTile(mSolidData, cell[0], cell[1], 1);
+}
+
+// Give each solid prop a small collider at the base of its sprite.
+void Level3::buildPropColliders()
+{
+    const float solidPropBases[LEVEL_3_SOLID_PROP_COUNT][4] = {
+        {9.5f, 4.9f, 112.0f, 24.0f},
+        {6.2f, 4.9f, 36.0f, 18.0f},
+        {12.8f, 4.9f, 36.0f, 18.0f},
+        {4.2f, 6.0f, 28.0f, 14.0f},
+        {14.8f, 6.0f, 28.0f, 14.0f},
+        {4.2f, 10.0f, 28.0f, 14.0f},
+        {14.8f, 10.0f, 28.0f, 14.0f},
+        {2.0f, 6.8f, 58.0f, 20.0f},
+        {17.1f, 6.9f, 58.0f, 20.0f},
+        {2.9f, 11.3f, 58.0f, 18.0f},
+        {16.3f, 11.2f, 58.0f, 18.0f}};
+
+    const float mapLeft = mGameState.map->getLeftBoundary();
+    const float mapTop = mGameState.map->getTopBoundary();
+    for (int i = 0; i < LEVEL_3_SOLID_PROP_COUNT; i++)
+    {
+        const float colliderHeight = solidPropBases[i][3];
+        mPropColliders[i].setEntityType(BLOCK);
+        mPropColliders[i].setPosition({
+            mapLeft + solidPropBases[i][0] * LEVEL_3_TILE_SIZE,
+            mapTop + solidPropBases[i][1] * LEVEL_3_TILE_SIZE - colliderHeight / 2.0f});
+        mPropColliders[i].setColliderDimensions({
+            solidPropBases[i][2],
+            colliderHeight});
+        mPropColliders[i].setColliderOffset({0.0f, 0.0f});
+        mPropColliders[i].activate();
+    }
 }
 
 // Add one decoration to the list.
@@ -411,6 +438,7 @@ void Level3::initialise()
         32,
         16,
         mOrigin);
+    buildPropColliders();
 
     // Load every sheet that the level draws directly with DrawTexturePro.
     mGrassTexture = LoadTexture("assets/Tilesets/Washed Out Tileset/Grass.png");
@@ -447,13 +475,13 @@ void Level3::update(float deltaTime)
     if (mGameState.player == nullptr)
         return;
 
-    // The map's nonzero solid cells keep the player inside the courtyard and out of props.
+    // The map blocks the forest edge while narrow colliders block solid prop bases.
     mGameState.player->update(
         deltaTime,
         nullptr,
         mGameState.map,
-        nullptr,
-        0);
+        mPropColliders,
+        LEVEL_3_SOLID_PROP_COUNT);
 
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);

@@ -15,6 +15,7 @@ private:
     static constexpr int LEVEL_3_MAP_ROWS = 13;
     static constexpr float LEVEL_3_TILE_SIZE = 64.0f;
     static constexpr int LEVEL_3_MAP_CELLS = LEVEL_3_MAP_COLUMNS * LEVEL_3_MAP_ROWS;
+    static constexpr int LEVEL_3_SOLID_PROP_COUNT = 11;
 
     // The walkable courtyard covers rows 4 to 11 and columns 1 to 17.
     // Everything outside it is solid forest, wall, or border.
@@ -78,6 +79,9 @@ private:
     // Nonzero cells block the player.
     unsigned int mSolidData[LEVEL_3_MAP_CELLS] = {};
 
+    // Narrow colliders block only the bases of solid decorations.
+    Entity mPropColliders[LEVEL_3_SOLID_PROP_COUNT];
+
     // Decorations stored by layer and sorted from back to front.
     std::vector<Prop> mProps;
 
@@ -122,6 +126,7 @@ private:
 
     // Build the collision grid and the list of decorations.
     void buildSolidData();
+    void buildPropColliders();
     void addProp(PropSheet sheet, PropLayer layer, Rectangle source, float column, float row);
     void buildPropData();
 
