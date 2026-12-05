@@ -828,14 +828,14 @@ void Level1::updateBoss(float deltaTime)
 
     // Let the FOLLOWER AI move toward the player and collide with arena geometry
     Entity *playerBlocker = mGameState.player->isDodging() ? nullptr : mGameState.player;
-    const int playerBlockerCount = playerBlocker != nullptr ? 1 : 0;
 
     mBoss->update(
         deltaTime,
         mGameState.player,
         mWallMap,
-        playerBlocker,
-        playerBlockerCount);
+        mObstacles,
+        LEVEL_1_OBSTACLE_COUNT - 1,
+        playerBlocker);
 
     // Play a short footstep sound at a steady interval while Teal Rock moves
     if (GetLength(mBoss->getVelocity()) > 1.0f)

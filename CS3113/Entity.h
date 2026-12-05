@@ -113,9 +113,11 @@ private:
 
     bool isColliding(Entity *other) const;
     void checkCollisionY(Entity *collidableEntities, int collisionCheckCount);
+    void checkCollisionY(Entity *collidableEntity);
     void checkCollisionY(Map *map);
 
     void checkCollisionX(Entity *collidableEntities, int collisionCheckCount);
+    void checkCollisionX(Entity *collidableEntity);
     void checkCollisionX(Map *map);
 
     void animate(float deltaTime);
@@ -139,7 +141,8 @@ public:
         Entity *player,
         Map *map,
         Entity *collidableEntities,
-        int collisionCheckCount);
+        int collisionCheckCount,
+        Entity *additionalCollidableEntity = nullptr);
     void render();
     void normaliseMovement() { Normalise(&mMovement); }
 

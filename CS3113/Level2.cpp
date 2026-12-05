@@ -398,6 +398,7 @@ void Level2::initBoss()
 
     mBoss = new Entity();
     mBoss->setEntityType(NONE);
+    mBoss->setAIType(FOLLOWER);
     // Changed: the Samurai now walks much faster than the old speed of 58.
     mBoss->setSpeed(130);
     mBoss->setScale({144.0f, 144.0f});
@@ -695,12 +696,16 @@ void Level2::updateBoss(float deltaTime)
         }
     }
 
+    Entity *playerBlocker =
+        mGameState.player->isDodging() ? nullptr : mGameState.player;
+
     mBoss->update(
         deltaTime,
         nullptr,
         mGameState.map,
         mPropColliders,
-        LEVEL_2_SOLID_PROP_COUNT);
+        LEVEL_2_SOLID_PROP_COUNT,
+        playerBlocker);
 
     if (mBossWanderTimer > 0.0f &&
         GetLength(mBoss->getVelocity()) <= 1.0f)

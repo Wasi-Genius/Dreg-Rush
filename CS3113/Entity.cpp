@@ -254,34 +254,33 @@ void Entity::checkCollisionY(
     Entity *collidableEntities, int collisionCheckCount)
 {
     for (int i = 0; i < collisionCheckCount; i++)
+        checkCollisionY(&collidableEntities[i]);
+}
+
+void Entity::checkCollisionY(Entity *collidableEntity)
+{
+    if (collidableEntity == nullptr || !isColliding(collidableEntity))
+        return;
+
+    const Vector2 position = getColliderPosition();
+    const Vector2 otherPosition = collidableEntity->getColliderPosition();
+
+    // Find the vertical overlap between the colliders
+    const float yDistance = fabs(position.y - otherPosition.y);
+    const float yOverlap = fabs(
+        yDistance - (mColliderDimensions.y / 2.0f) -
+        (collidableEntity->mColliderDimensions.y / 2.0f));
+
+    // Move out of the collision and stop vertical motion
+    if (mVelocity.y > 0)
     {
-        // Check each entity in the collision list
-        Entity *collidableEntity = &collidableEntities[i];
-
-        if (isColliding(collidableEntity))
-        {
-            const Vector2 position = getColliderPosition();
-            const Vector2 otherPosition =
-                collidableEntity->getColliderPosition();
-
-            // Find the vertical overlap between the colliders
-            float yDistance = fabs(position.y - otherPosition.y);
-            float yOverlap = fabs(
-                yDistance - (mColliderDimensions.y / 2.0f) -
-                (collidableEntity->mColliderDimensions.y / 2.0f));
-
-            // Move out of the collision and stop vertical motion
-            if (mVelocity.y > 0)
-            {
-                mPosition.y -= yOverlap;
-                mVelocity.y = 0;
-            }
-            else if (mVelocity.y < 0)
-            {
-                mPosition.y += yOverlap;
-                mVelocity.y = 0;
-            }
-        }
+        mPosition.y -= yOverlap;
+        mVelocity.y = 0;
+    }
+    else if (mVelocity.y < 0)
+    {
+        mPosition.y += yOverlap;
+        mVelocity.y = 0;
     }
 }
 
@@ -289,41 +288,41 @@ void Entity::checkCollisionX(
     Entity *collidableEntities, int collisionCheckCount)
 {
     for (int i = 0; i < collisionCheckCount; i++)
+        checkCollisionX(&collidableEntities[i]);
+}
+
+void Entity::checkCollisionX(Entity *collidableEntity)
+{
+    if (collidableEntity == nullptr || !isColliding(collidableEntity))
+        return;
+
+    const Vector2 position = getColliderPosition();
+    const Vector2 otherPosition = collidableEntity->getColliderPosition();
+
+    // Ignore small vertical overlap while grazing a corner edge
+    const float yDistance = fabs(position.y - otherPosition.y);
+    const float yOverlap = fabs(
+        yDistance - (mColliderDimensions.y / 2.0f) -
+        (collidableEntity->mColliderDimensions.y / 2.0f));
+
+    // Skip horizontal resolution when barely touching vertically
+    if (yOverlap < Y_COLLISION_THRESHOLD)
+        return;
+
+    const float xDistance = fabs(position.x - otherPosition.x);
+    const float xOverlap = fabs(
+        xDistance - (mColliderDimensions.x / 2.0f) -
+        (collidableEntity->mColliderDimensions.x / 2.0f));
+
+    if (mVelocity.x > 0)
     {
-        Entity *collidableEntity = &collidableEntities[i];
-
-        if (isColliding(collidableEntity))
-        {
-            const Vector2 position = getColliderPosition();
-            const Vector2 otherPosition =
-                collidableEntity->getColliderPosition();
-
-            // Ignore small vertical overlap while grazing a corner edge
-            float yDistance = fabs(position.y - otherPosition.y);
-            float yOverlap = fabs(
-                yDistance - (mColliderDimensions.y / 2.0f) -
-                (collidableEntity->mColliderDimensions.y / 2.0f));
-
-            // Skip horizontal resolution when barely touching vertically
-            if (yOverlap < Y_COLLISION_THRESHOLD)
-                continue;
-
-            float xDistance = fabs(position.x - otherPosition.x);
-            float xOverlap = fabs(
-                xDistance - (mColliderDimensions.x / 2.0f) -
-                (collidableEntity->mColliderDimensions.x / 2.0f));
-
-            if (mVelocity.x > 0)
-            {
-                mPosition.x -= xOverlap;
-                mVelocity.x = 0;
-            }
-            else if (mVelocity.x < 0)
-            {
-                mPosition.x += xOverlap;
-                mVelocity.x = 0;
-            }
-        }
+        mPosition.x -= xOverlap;
+        mVelocity.x = 0;
+    }
+    else if (mVelocity.x < 0)
+    {
+        mPosition.x += xOverlap;
+        mVelocity.x = 0;
     }
 }
 
@@ -615,7 +614,8 @@ void Entity::update(
     Entity *player,
     Map *map,
     Entity *collidableEntities,
-    int collisionCheckCount)
+    int collisionCheckCount,
+    Entity *additionalCollidableEntity)
 {
     if (mEntityStatus == INACTIVE)
         return;
@@ -661,10 +661,12 @@ void Entity::update(
         // Resolve Y then X independently so the protagonist slides smoothly along walls
         mPosition.y += mVelocity.y * deltaTime;
         checkCollisionY(collidableEntities, collisionCheckCount);
+        checkCollisionY(additionalCollidableEntity);
         checkCollisionY(map);
 
         mPosition.x += mVelocity.x * deltaTime;
         checkCollisionX(collidableEntities, collisionCheckCount);
+        checkCollisionX(additionalCollidableEntity);
         checkCollisionX(map);
     }
 
