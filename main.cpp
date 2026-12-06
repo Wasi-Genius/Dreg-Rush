@@ -42,6 +42,7 @@ Camera2D gCamera = {};
 // The scene map owns every scene while this pointer selects the active one
 Scene *gCurrentScene = nullptr;
 std::map<SceneID, Scene *> gLevels;
+SceneID gLastPlayedLevel = LEVEL_1;
 
 // Keep the camera centered on fixed-size boss arenas and clamped on larger maps
 Vector2 getBoundedCameraTarget(Scene *scene)
@@ -87,6 +88,18 @@ void switchToScene(Scene *scene)
 
     if (gCurrentScene != nullptr)
         gCurrentScene->shutdown();
+
+    for (const std::pair<const SceneID, Scene *> &entry : gLevels)
+    {
+        if (entry.second == scene &&
+            (entry.first == LEVEL_1 ||
+             entry.first == LEVEL_2 ||
+             entry.first == LEVEL_3))
+        {
+            gLastPlayedLevel = entry.first;
+            break;
+        }
+    }
 
     gCurrentScene = scene;
     gCurrentScene->initialise();
@@ -195,7 +208,9 @@ void processInput()
     }
     else if (IsKeyPressed(KEY_ENTER))
     {
-        gCurrentScene->requestSceneChange(LEVEL_1);
+        const SceneID restartLevel =
+            gCurrentScene == gLevels[LOSE_SCREEN] ? gLastPlayedLevel : LEVEL_1;
+        gCurrentScene->requestSceneChange(restartLevel);
     }
 }
 
