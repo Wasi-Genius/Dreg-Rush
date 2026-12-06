@@ -622,7 +622,7 @@ void Level2::updateBoss(float deltaTime)
             {
                 mBossAttackHitApplied = true;
                 if (bossAttackHitsPlayer() &&
-                    mGameState.player->takeDamage(20.0f))
+                    mGameState.player->takeDamage(15.0f))
                     mGameState.nextSceneID = LOSE_SCREEN;
             }
 
