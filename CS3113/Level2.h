@@ -9,7 +9,6 @@
 class Level2 : public Scene
 {
 private:
-    // Samurai uses directional walking and melee sheets plus a full death sequence
     enum BossAnimation
     {
         BOSS_WALK,
@@ -35,40 +34,33 @@ private:
     static constexpr int ISLAND_FIRST_COLUMN = 2;
     static constexpr int ISLAND_LAST_COLUMN = 16;
 
-    // The grassy meadow sits inside the sand beach, one tile smaller on the top and sides
     static constexpr int GRASS_FIRST_ROW = 4;
     static constexpr int GRASS_LAST_ROW = 8;
     static constexpr int GRASS_FIRST_COLUMN = 4;
     static constexpr int GRASS_LAST_COLUMN = 14;
 
-    // Draw props at native size to keep them in scale with the protagonist
     static constexpr float LEVEL_2_PROP_SCALE = 1.0f;
 
     // Distance from the player's position to the bottom of the feet, used to sort props
     static constexpr float PLAYER_FEET_OFFSET = 34.0f;
 
-    // One decoration cut from the tileset atlas
     // The anchor is the bottom center of the sprite, measured in tile units from the map's top left
     struct Prop
     {
         Rectangle source;
         float column;
         float row;
-        // Multiple frames mean the sprite is animated across the atlas
         int frameCount;
     };
 
-    // Nonzero cells block the player, with 1 for water and 2 for a solid prop
     unsigned int mWaterData[LEVEL_2_MAP_CELLS] = {};
 
-    // Cells occupied by the island floor
     unsigned int mIslandFloorData[LEVEL_2_MAP_CELLS] = {};
 
-    // Store decorations from back to front so they can be drawn in depth order
+        // Props are rendered back to front
     std::vector<Prop> mProps;
     Entity mPropColliders[LEVEL_2_COLLIDER_COUNT];
 
-    // Level 2 boss entity, sprite sheets, health, and combat timing
     Entity *mBoss = nullptr;
     Texture2D mBossWalkTexture{};
     Texture2D mBossAttackTexture{};
@@ -84,7 +76,6 @@ private:
     float mBossAnimationTime = 0.0f;
     int mBossAnimationFrame = 0;
     BossAnimation mBossAnimation = BOSS_WALK;
-    unsigned int mBossRandomState = 1u;
     bool mBossAttackHitApplied = false;
     bool mBossPlayerHitApplied = false;
     bool mBossDefeated = false;
@@ -92,7 +83,6 @@ private:
 
     Texture2D mFallTileset{};
 
-    // Player sound effects and health display
     Sound mAttackSound{};
     Sound mDodgeSound{};
     Sound mFootstepSound{};
@@ -100,7 +90,6 @@ private:
     Sound mLoseHealthSound{};
     Texture2D mPlayerHealthBar{};
 
-    // Shader effect that highlights the player while dodging
     ShaderProgram mDodgeShader;
 
 public:
@@ -115,41 +104,27 @@ public:
     void shutdown() override;
 
 private:
-    // Convert tile coordinates and IDs into map positions and layer data
     void setTile(unsigned int *layerData, int row, int column, unsigned int tileID);
     Vector2 getTileCenter(float row, float column) const;
     Vector2 getTileTopLeft(int row, int column) const;
 
-    // Build collision and ground layers and draw the selected atlas crops
     void buildWaterData();
     void buildIslandFloorData();
-    // Place decorations and mark their bases as solid
     void buildPropData();
     void renderWaterLayer();
-    // Draw small animated ripples on top of the flat water
     void renderWaterRipples();
     void renderIslandFloorLayers();
-    // Draw the grass meadow inside the sand beach
     void renderGrassLayer();
-    // Draw props behind or in front of the player
     void renderProps(bool inFrontOfPlayer);
 
-    // Create the player for the island arena
     void initProtagonist();
-    // Load the Samurai, boss health bar, and boss audio
     void initBoss();
-    // Update Samurai wandering, attacks, damage, and the death sequence
     void updateBoss(float deltaTime);
-    // Draw the current Samurai frame and bottom-screen health bar
     void renderBoss();
     void renderBossHealthBar();
-    // Select a row from the eight-direction Samurai sprite sheets
     int getBossDirectionRow() const;
-    // Reset the animation frame whenever the Samurai changes actions
     void setBossAnimation(BossAnimation animation);
-    // Advance one sprite sheet and report when a non-looping animation ends
     bool updateBossAnimation(float deltaTime, float framesPerSecond, int frameCount, bool loops);
-    // Face Samurai toward the protagonist and test the forward melee strike
     void faceBossTowardPlayer();
     bool bossAttackHitsPlayer() const;
 };

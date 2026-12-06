@@ -1,20 +1,4 @@
-/**
 
-* Author: Wasi Genius
-
-* Assignment: Dreg Rush
-
-* Date due: 12/7/2026
-
-* I pledge that I have completed this assignment without
-
-* collaborating with anyone else, in conformance with the
-
-* NYU School of Engineering Policies and Procedures on
-
-* Academic Misconduct.
-
-**/
 
 #include "CS3113/Level1.h"
 #include "CS3113/Level2.h"

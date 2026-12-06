@@ -446,7 +446,7 @@ void Level3::initialise()
 
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
-    mFootstepSound = LoadSound("assets/Audio/Protag Footstep.wav");
+    mFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
     mFootstepTimer = 0.0f;
     mLoseHealthSound = LoadSound("assets/Audio/Protag Lose Health.wav");
 
@@ -1402,6 +1402,13 @@ void Level3::renderBossHealthBar()
         frameDestination,
         {0.0f, 0.0f},
         0.0f,
+        WHITE);
+
+    DrawText(
+        "Knight of the Grey Shift",
+        static_cast<int>(frameDestination.x),
+        static_cast<int>(frameDestination.y),
+        24,
         WHITE);
 }
 

@@ -2,20 +2,16 @@
 
 #include <math.h>
 
-// Create the scene with default world coordinates and background color
 Level2::Level2() : Scene{{0.0f, 0.0f}, "#153b5c"} {}
 
-// Create the scene at the shared game origin
 Level2::Level2(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
-// Release scene-owned resources when the scene is deleted
 Level2::~Level2()
 {
     shutdown();
 }
 
-// Store a tile ID when its row and column are inside the map
 void Level2::setTile(
     unsigned int *layerData,
     int row,
@@ -31,7 +27,6 @@ void Level2::setTile(
     layerData[row * LEVEL_2_MAP_COLUMNS + column] = tileID;
 }
 
-// Find the world-space center of a tile
 Vector2 Level2::getTileCenter(float row, float column) const
 {
     return {
@@ -39,7 +34,6 @@ Vector2 Level2::getTileCenter(float row, float column) const
         mGameState.map->getTopBoundary() + (row + 0.5f) * LEVEL_2_TILE_SIZE};
 }
 
-// Find the world-space top-left corner of a tile
 Vector2 Level2::getTileTopLeft(int row, int column) const
 {
     return {
@@ -47,15 +41,12 @@ Vector2 Level2::getTileTopLeft(int row, int column) const
         mGameState.map->getTopBoundary() + row * LEVEL_2_TILE_SIZE};
 }
 
-// Start with water in every cell so it also fills the area around the island
 void Level2::buildWaterData()
 {
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
         mWaterData[i] = 1;
 }
 
-// Define the island floor and clear its cells from water collision
-// Use the island bounds to fill its cells
 void Level2::buildIslandFloorData()
 {
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
@@ -71,9 +62,7 @@ void Level2::buildIslandFloorData()
     }
 }
 
-// Place decorations and create narrow colliders for solid prop bases
 // Props are listed from the smallest anchor row to the largest so they draw back to front
-// Each source rectangle is a tight crop of the sprite in the Fall Tileset atlas
 void Level2::buildPropData()
 {
     mProps.clear();
@@ -139,8 +128,6 @@ void Level2::buildPropData()
     }
 }
 
-// Tile the water with a flat crop from the blue pond center in the atlas
-// Draw only cells marked as water because other solid props use nonzero values too
 void Level2::renderWaterLayer()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
@@ -173,8 +160,6 @@ void Level2::renderWaterLayer()
     }
 }
 
-// Scatter pairs of light blue ripple lines over the water and let them drift sideways
-// The source is one light stripe cropped from the waterfall art in the atlas
 void Level2::renderWaterRipples()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
@@ -203,8 +188,6 @@ void Level2::renderWaterRipples()
     }
 }
 
-// Draw the sand island with the 3x3 sand patch in the atlas
-// The patch at x 544, y 0 has scalloped corners and edges, and a plain sand center tile
 void Level2::renderIslandFloorLayers()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
@@ -217,7 +200,6 @@ void Level2::renderIslandFloorLayers()
     {
         for (int column = ISLAND_FIRST_COLUMN; column <= ISLAND_LAST_COLUMN; column++)
         {
-            // Pick the left, middle, or right column of the patch, then the top, middle, or bottom row
             const float patchColumn =
                 column == ISLAND_FIRST_COLUMN ? 0.0f : column == ISLAND_LAST_COLUMN ? 2.0f
                                                                                     : 1.0f;
@@ -247,8 +229,6 @@ void Level2::renderIslandFloorLayers()
     }
 }
 
-// Cover the middle of the island with grass tiles chosen by a repeatable pattern
-// The first four tiles are the textured grass squares and the last one is the plain green square
 void Level2::renderGrassLayer()
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
@@ -265,8 +245,7 @@ void Level2::renderGrassLayer()
     {
         for (int column = GRASS_FIRST_COLUMN; column <= GRASS_LAST_COLUMN; column++)
         {
-            // The pattern is fixed so the grass does not flicker between frames
-            const int pattern = (row * 5 + column * 3 + (row ^ column)) % 7;
+            const int pattern = (row * LEVEL_2_MAP_COLUMNS + column) % 7;
             const Rectangle source = pattern < 4 ? grassSources[pattern] : grassSources[4];
 
             const Vector2 topLeft = getTileTopLeft(row, column);
@@ -286,14 +265,11 @@ void Level2::renderGrassLayer()
     }
 }
 
-// Draw props whose base is above the player's feet or below them
-// Props are stored back to front, so each pass keeps the correct overlap order
 void Level2::renderProps(bool inFrontOfPlayer)
 {
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
         return;
 
-    // Without a player every prop is simply drawn behind
     const bool hasPlayer = mGameState.player != nullptr;
     const float playerFeetY = hasPlayer
                                   ? mGameState.player->getPosition().y + PLAYER_FEET_OFFSET
@@ -301,7 +277,6 @@ void Level2::renderProps(bool inFrontOfPlayer)
     const float mapTop = mGameState.map->getTopBoundary();
     const float mapLeft = mGameState.map->getLeftBoundary();
 
-    // The campfire advances one atlas frame about every eighth of a second
     const int fireFrame = static_cast<int>(GetTime() * 8.0) % 3;
 
     for (const Prop &prop : mProps)
@@ -335,7 +310,6 @@ void Level2::renderProps(bool inFrontOfPlayer)
     }
 }
 
-// Load directional player animations and place the player near the south shore
 void Level2::initProtagonist()
 {
     const std::vector<int> eightFrames = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -371,12 +345,10 @@ void Level2::initProtagonist()
     mGameState.player->setDirectionalAttackAnimations(
         attackPaths, sheetDimensions, eightFrames, 30);
 
-    // Spawn in the lower half of the island facing toward its center
     mGameState.player->setPosition(getTileCenter(9.0f, 9.0f));
     mGameState.player->setDirection(UP);
 }
 
-// Load the Samurai assets and place the boss near the island's center
 void Level2::initBoss()
 {
     mBossWalkTexture = LoadTexture(
@@ -398,7 +370,6 @@ void Level2::initBoss()
     mBoss = new Entity();
     mBoss->setEntityType(NONE);
     mBoss->setAIType(FOLLOWER);
-    // Set the Samurai's walking speed
     mBoss->setSpeed(130);
     mBoss->setScale({144.0f, 144.0f});
     mBoss->setColliderDimensions({34.0f, 30.0f});
@@ -421,16 +392,12 @@ void Level2::initBoss()
     mBossAnimationTime = 0.0f;
     mBossAnimationFrame = 0;
     mBossAnimation = BOSS_WALK;
-    mBossRandomState = static_cast<unsigned int>(GetTime() * 1000.0);
-    if (mBossRandomState == 0u)
-        mBossRandomState = 1u;
     mBossAttackHitApplied = false;
     mBossPlayerHitApplied = false;
     mBossDefeated = false;
     mBossDeathAnimationComplete = false;
 }
 
-// Load the collision map, player, effects, and audio needed for this level
 void Level2::initialise()
 {
     buildWaterData();
@@ -447,7 +414,6 @@ void Level2::initialise()
         15,
         mOrigin);
 
-    // Place props and build their base colliders after map bounds are ready
     buildPropData();
 
     mFallTileset = LoadTexture("assets/Tilesets/Fall TIleset.png");
@@ -456,7 +422,7 @@ void Level2::initialise()
 
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
-    mFootstepSound = LoadSound("assets/Audio/Protag Footstep.wav");
+    mFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
     mFootstepTimer = 0.0f;
     mLoseHealthSound = LoadSound("assets/Audio/Protag Lose Health.wav");
 
@@ -469,7 +435,6 @@ void Level2::initialise()
     mGameState.nextSceneID = NO_SCENE;
 }
 
-// Advance music, player movement, and footsteps
 void Level2::update(float deltaTime)
 {
     UpdateMusicStream(mGameState.bgm);
@@ -535,7 +500,6 @@ void Level2::update(float deltaTime)
             mBoss->getColliderPosition());
 }
 
-// Update the Samurai's wandering, melee attacks, and death animation
 void Level2::updateBoss(float deltaTime)
 {
     if (mBoss == nullptr)
@@ -551,7 +515,6 @@ void Level2::updateBoss(float deltaTime)
                 false))
         {
             mBossDeathAnimationComplete = true;
-            // Move to the next arena after the death animation finishes
             mGameState.nextSceneID = LEVEL_3;
         }
         return;
@@ -666,20 +629,19 @@ void Level2::updateBoss(float deltaTime)
         mBossWanderPauseTimer -= deltaTime;
         if (mBossWanderPauseTimer <= 0.0f)
         {
-            mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
-            const unsigned int directionChoice = (mBossRandomState >> 16) & 3u;
+            const int directionChoice = GetRandomValue(0, 3);
             Vector2 movement = {0.0f, 0.0f};
             switch (directionChoice)
             {
-            case 0u:
+            case 0:
                 movement.y = -1.0f;
                 mBoss->setDirection(UP);
                 break;
-            case 1u:
+            case 1:
                 movement.y = 1.0f;
                 mBoss->setDirection(DOWN);
                 break;
-            case 2u:
+            case 2:
                 movement.x = -1.0f;
                 mBoss->setDirection(LEFT);
                 break;
@@ -690,8 +652,7 @@ void Level2::updateBoss(float deltaTime)
             }
 
             mBoss->setMovement(movement);
-            mBossWanderTimer =
-                1.2f + static_cast<float>((mBossRandomState >> 8) & 255u) / 255.0f * 2.0f;
+            mBossWanderTimer = 1.2f + GetRandomValue(0, 255) / 255.0f * 2.0f;
         }
     }
 
@@ -720,10 +681,8 @@ void Level2::updateBoss(float deltaTime)
         if (mBossFootstepTimer <= 0.0f)
         {
             PlaySound(mBossFootstepSound);
-            // Play footsteps at intervals that match the walking speed
             mBossFootstepTimer = 0.4f;
         }
-        // Play the walk cycle at 12 frames per second
         updateBossAnimation(
             deltaTime,
             12.0f,
@@ -737,12 +696,10 @@ void Level2::updateBoss(float deltaTime)
     }
 }
 
-// Return the correct directional row for the Samurai's current facing
 int Level2::getBossDirectionRow() const
 {
     switch (mBoss->getDirection())
     {
-    // The pink face mark on each row shows the Samurai's facing
     // Row 0 faces right, row 1 faces away from the camera, row 4 faces the camera, and row 7 faces left
     case LEFT:
         return 7;
@@ -756,7 +713,6 @@ int Level2::getBossDirectionRow() const
     }
 }
 
-// Reset the frame and elapsed time when the Samurai starts another action
 void Level2::setBossAnimation(BossAnimation animation)
 {
     if (mBossAnimation == animation)
@@ -767,7 +723,6 @@ void Level2::setBossAnimation(BossAnimation animation)
     mBossAnimationTime = 0.0f;
 }
 
-// Advance frames and report when a non-looping sprite sheet has finished
 bool Level2::updateBossAnimation(
     float deltaTime,
     float framesPerSecond,
@@ -792,7 +747,6 @@ bool Level2::updateBossAnimation(
     return false;
 }
 
-// Face the Samurai toward the protagonist using its nearest cardinal direction
 void Level2::faceBossTowardPlayer()
 {
     const Vector2 bossPosition = mBoss->getPosition();
@@ -806,7 +760,6 @@ void Level2::faceBossTowardPlayer()
         mBoss->setDirection(differenceY < 0.0f ? UP : DOWN);
 }
 
-// Check the Samurai's forward slash against the protagonist's collider
 bool Level2::bossAttackHitsPlayer() const
 {
     const Vector2 bossPosition = mBoss->getPosition();
@@ -916,7 +869,6 @@ void Level2::render()
     }
 }
 
-// Draw the Samurai's current directional sprite frame in world space
 void Level2::renderBoss()
 {
     if (mBoss == nullptr)
@@ -965,16 +917,11 @@ void Level2::renderBoss()
         WHITE);
 }
 
-// Draw the player health bar in screen space
 void Level2::renderHUD()
 {
-    // Skip drawing if the player or the texture hasn't been loaded yet
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
-    // Health bar dimensions describe the frame and the separate fill capsule
-    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120
-    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule
     const float displayScale = 2.0f;
     const float frameSourceWidth = 50.0f;
     const float fillSourceX = 50.0f;
@@ -983,19 +930,15 @@ void Level2::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
-    // Keep the health ratio between zero and one so the fill stays inside the tube
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
-    // Screen-space position: 14 px from left and top edges so it clears the window border
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    // Draw the fill first so the frame's glass edges and cup sit on top
-    // Crop the fill from the top so the red level drops toward the cup as health falls
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -1005,7 +948,6 @@ void Level2::renderHUD()
             cropTop,
             fillFullWidth,
             fillSourceHeight};
-        // Keep the fill at its natural width and align it with the tube
         const Rectangle fillDestination = {
             screenX + tubeOffsetX * displayScale,
             screenY + cropTop * displayScale,
@@ -1020,7 +962,6 @@ void Level2::renderHUD()
             WHITE);
     }
 
-    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it
     const Rectangle frameSource = {
         0.0f,
         0.0f,
@@ -1039,12 +980,9 @@ void Level2::renderHUD()
         0.0f,
         WHITE);
 
-    // Draw the boss health bar at the bottom of the screen
     renderBossHealthBar();
 }
 
-// Draw the Samurai's health bar from Boss 2.png at the bottom center of the screen
-// The frame fills y 0 to 38 and the teal fill strip sits below it at x 41 to 117, y 41 to 55
 void Level2::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
@@ -1052,22 +990,18 @@ void Level2::renderBossHealthBar()
 
     const float displayScale = 2.0f;
     const float frameSourceWidth = static_cast<float>(mBossHealthBar.width);
-    // Stop the frame crop at y 38 so the spare fill strip below it is not included
     const float frameSourceHeight = 38.0f;
     const float displayWidth = frameSourceWidth * displayScale;
     const float displayHeight = frameSourceHeight * displayScale;
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
 
-    // The fill strip is 77 px wide and 15 px tall in the PNG
     const float fillSourceX = 41.0f;
     const float fillSourceY = 41.0f;
     const float fillFullWidth = 77.0f;
     const float fillHeight = 15.0f;
-    // Center the strip in the frame's open area, which spans y 14 to 27
     const float fillDestinationOffsetY = 13.0f;
 
-    // Draw the fill first so the frame's dark inner outline covers its edges
     float healthRatio = mBossHealth / 200.0f;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -1077,7 +1011,6 @@ void Level2::renderBossHealthBar()
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {
-        // Crop the strip from the left so the bar shrinks toward the heart icon
         const Rectangle fillSource = {
             fillSourceX,
             fillSourceY,
@@ -1114,9 +1047,15 @@ void Level2::renderBossHealthBar()
         {0.0f, 0.0f},
         0.0f,
         WHITE);
+
+    DrawText(
+        "Ma-no the Lonesome",
+        static_cast<int>(frameDestination.x),
+        static_cast<int>(frameDestination.y - 10.0f),
+        24,
+        WHITE);
 }
 
-// Release textures, sounds, player, map, and music owned by this scene
 void Level2::shutdown()
 {
     mDodgeShader.unload();
@@ -1130,7 +1069,6 @@ void Level2::shutdown()
     delete mGameState.map;
     mGameState.map = nullptr;
 
-    // Clear the decorations so shutdown stays safe to call twice
     mProps.clear();
 
     UnloadTexture(mFallTileset);

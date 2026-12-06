@@ -1,14 +1,10 @@
 #include "Level1.h"
 
-// Use scene defaults when no origin or background color is supplied
 Level1::Level1() : Scene{{0.0f, 0.0f}, "#000000"} {}
 
-// Pass the supplied origin and background color into the base Scene class
 Level1::Level1(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
-// Count the square animation frames laid out in one row of a sprite sheet
-// Returns 0 for an unloaded texture so callers can skip drawing safely
 static int getFrameCount(const Texture2D &texture)
 {
     if (texture.height <= 0 || texture.width <= 0)
@@ -16,13 +12,11 @@ static int getFrameCount(const Texture2D &texture)
     return texture.width / texture.height;
 }
 
-// Release resources when the Level1 object is destroyed
 Level1::~Level1()
 {
     shutdown();
 }
 
-// Store a 1-based atlas tile ID at the given row and column, with 0 for an empty cell
 void Level1::setTile(
     unsigned int *layerData,
     int row,
@@ -38,7 +32,6 @@ void Level1::setTile(
     layerData[row * LEVEL_1_MAP_COLUMNS + column] = tileID;
 }
 
-// Convert a tile coordinate to its world-space center
 Vector2 Level1::getTileCenter(float row, float column) const
 {
     return {
@@ -46,12 +39,10 @@ Vector2 Level1::getTileCenter(float row, float column) const
         mGameState.map->getTopBoundary() + (row + 0.5f) * LEVEL_1_TILE_SIZE};
 }
 
-// Layer 1: Fill the entire background with grass, flowers, and a south stone path
 // Uses "TX Tileset Grass.png" (256x256 px, 32x32 px per tile -> 8 columns x 8 rows)
 // Atlas ID formula: tileID = atlasRow * 8 + atlasCol + 1
 void Level1::buildGrassData()
 {
-    // Pure grass, tufted grass, and subtle wildflower tiles from rows 0..3 (IDs 1..32)
     const unsigned int grassChoices[] = {
         1, 1, 1, 2, 3, 4, 9, 10, 11, 12, 17, 18, 19, 25, 26, 27, 28, 5, 14, 21, 31};
     const int grassChoiceCount =
@@ -61,15 +52,12 @@ void Level1::buildGrassData()
     {
         for (int column = 0; column < LEVEL_1_MAP_COLUMNS; column++)
         {
-            // Pseudo-random pattern based on (row, column) so the grass looks organic rather than repeating a rigid diagonal stripe
-            const int patternHash =
-                (row * 37 + column * 17 + row * column * 7) % grassChoiceCount;
-            setTile(mGrassData, row, column, grassChoices[patternHash]);
+            const int patternIndex =
+                (row * LEVEL_1_MAP_COLUMNS + column) % grassChoiceCount;
+            setTile(mGrassData, row, column, grassChoices[patternIndex]);
         }
     }
 
-    // Place a 3-tile-wide cobblestone approach path leading up to the south gate
-    // (columns 8..10, rows 11..12) using the grass/stone paver tiles (33..44)
     setTile(mGrassData, 11, 8, 35);
     setTile(mGrassData, 11, 9, 33);
     setTile(mGrassData, 11, 10, 36);
@@ -79,16 +67,12 @@ void Level1::buildGrassData()
     setTile(mGrassData, 12, 10, 44);
 }
 
-// Layer 2: Fill the walkable arena courtyard floor with seamless stone
 // Uses "TX Tileset Stone Ground.png" (256x256 px, 32x32 px per tile -> 8 columns x 8 rows)
 void Level1::buildFloorData()
 {
-    // Start with all cells empty (0) so outer grass shows outside the arena walls
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mFloorData[i] = 0;
 
-    // Fill only the courtyard interior (rows 3..10, columns 2..16)
-    // Tile 10 (atlas row 1, col 1) is the seamless flat stone interior tile
     for (int row = 3; row <= 10; row++)
     {
         for (int column = 2; column <= 16; column++)
@@ -98,14 +82,11 @@ void Level1::buildFloorData()
     }
 }
 
-// Layer 3: Place a raised 7x5 stone battle dais in the center of the arena
-// Uses "TX Tileset Stone Ground.png" (8x8 atlas)
 void Level1::buildDaisData()
 {
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mDaisData[i] = 0;
 
-    // Center the dais on rows 4..8, columns 6..12 around (row 6, col 9)
     const int topRow = 4;
     const int bottomRow = 8;
     const int leftColumn = 6;
@@ -139,21 +120,17 @@ void Level1::buildDaisData()
     }
 }
 
-// Layer 4: Enclose the arena with top-down stone walls
-// Uses "TX Tileset Wall.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows)
 // Nonzero wall tiles also block the protagonist during collision checks
 void Level1::buildWallData()
 {
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mWallData[i] = 0;
 
-    // North-west and north-east 2-tile-tall wall corners
     setTile(mWallData, 1, 1, 21);
     setTile(mWallData, 2, 1, 37);
     setTile(mWallData, 1, 17, 25);
     setTile(mWallData, 2, 17, 41);
 
-    // North brick wall spanning columns 2..16 across rows 1..2
     for (int column = 2; column <= 16; column++)
     {
         if (column == 2)
@@ -168,26 +145,22 @@ void Level1::buildWallData()
         }
         else if (column == 5 || column == 9 || column == 13)
         {
-            // Place three evenly spaced grated wall alcoves along the north wall
             setTile(mWallData, 1, column, 103);
             setTile(mWallData, 2, column, 119);
         }
         else
         {
-            // Alternate the two repeatable brick variants to avoid uniform seams
             setTile(mWallData, 1, column, (column % 2 == 0) ? 23u : 24u);
             setTile(mWallData, 2, column, (column % 2 == 0) ? 39u : 40u);
         }
     }
 
-    // West and east vertical wall rims along the sides of the courtyard (rows 3..10)
     for (int row = 3; row <= 10; row++)
     {
         setTile(mWallData, row, 1, 53);
         setTile(mWallData, row, 17, 57);
     }
 
-    // South wall rim along row 11, leaving columns 8..10 open as the arena entrance
     setTile(mWallData, 11, 1, 69);
     setTile(mWallData, 11, 17, 73);
     for (int column = 2; column <= 16; column++)
@@ -198,15 +171,11 @@ void Level1::buildWallData()
     }
 }
 
-// Layer 5: Place props over the stone floor and dais
-// Uses "TX Props.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows)
 void Level1::buildPropsData()
 {
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mPropsData[i] = 0;
 
-    // Central 3x3 circular rune altar centered on (row 6, col 9)
-    // Atlas block: cols 11..13 (0-based), rows 8..10 (0-based) -> IDs 140..174
     setTile(mPropsData, 5, 8, 140);
     setTile(mPropsData, 5, 9, 141);
     setTile(mPropsData, 5, 10, 142);
@@ -219,7 +188,6 @@ void Level1::buildPropsData()
     setTile(mPropsData, 7, 9, 173);
     setTile(mPropsData, 7, 10, 174);
 
-    // Two 3-tile-tall stone pillars in the back corners (columns 3 and 15)
     setTile(mPropsData, 3, 3, 92);
     setTile(mPropsData, 4, 3, 108);
     setTile(mPropsData, 5, 3, 124);
@@ -228,35 +196,29 @@ void Level1::buildPropsData()
     setTile(mPropsData, 4, 15, 108);
     setTile(mPropsData, 5, 15, 124);
 
-    // Two broken 2-tile-tall ruined pillars in the front corners (columns 3 and 15)
     setTile(mPropsData, 8, 3, 110);
     setTile(mPropsData, 9, 3, 126);
 
     setTile(mPropsData, 8, 15, 110);
     setTile(mPropsData, 9, 15, 126);
 
-    // Two 2-tile-tall stone lanterns flanking the inside of the south entrance
     setTile(mPropsData, 9, 7, 63);
     setTile(mPropsData, 10, 7, 79);
 
     setTile(mPropsData, 9, 11, 63);
     setTile(mPropsData, 10, 11, 79);
 
-    // Small scattered stone rubble near the ruined front pillars
     setTile(mPropsData, 9, 4, 250);
     setTile(mPropsData, 10, 3, 243);
     setTile(mPropsData, 9, 14, 248);
     setTile(mPropsData, 10, 15, 245);
 }
 
-// Layer 6: Frame the outside of the arena with bushes and grass tufts
-// Uses "TX Plant.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows)
 void Level1::buildPlantData()
 {
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mPlantData[i] = 0;
 
-    // Bushes (IDs 98, 100, 102, 108) along the outer grass border
     setTile(mPlantData, 0, 0, 108);
     setTile(mPlantData, 0, 4, 100);
     setTile(mPlantData, 0, 14, 102);
@@ -272,14 +234,12 @@ void Level1::buildPlantData()
     setTile(mPlantData, 12, 12, 102);
     setTile(mPlantData, 12, 16, 108);
 
-    // Small decorative grass tufts (IDs 193..196)
     setTile(mPlantData, 0, 7, 194);
     setTile(mPlantData, 0, 11, 196);
     setTile(mPlantData, 11, 4, 193);
     setTile(mPlantData, 11, 14, 195);
 }
 
-// Load directional animations and set the protagonist's movement and collider sizes
 void Level1::initProtagonist()
 {
     // All protagonist sprite sheets are 768x80 px: 1 row of 8 frames (96x80 px each)
@@ -305,7 +265,6 @@ void Level1::initProtagonist()
     mGameState.player = new Entity();
     mGameState.player->setEntityType(PLAYER);
 
-    // Scale the protagonist frames down so the hero appears smaller on screen
     mGameState.player->setScale({144.0f, 120.0f});
 
     // Align the collider with the protagonist's feet for top-down depth
@@ -320,15 +279,12 @@ void Level1::initProtagonist()
     mGameState.player->setDirectionalAttackAnimations(
         attackPaths, sheetDimensions, eightFrames, 30);
 
-    // Spawn just inside the south arena entrance facing UP toward the central altar
     mGameState.player->setPosition(getTileCenter(9.4f, 9.0f));
     mGameState.player->setDirection(UP);
 }
 
-// Add solid colliders to pillar and lantern bases and the south gate
 void Level1::initObstacles()
 {
-    // Back-left and back-right intact pillar bases (row 5, cols 3 and 15)
     mObstacles[0].setEntityType(BLOCK);
     mObstacles[0].setPosition(getTileCenter(5.0f, 3.0f));
     mObstacles[0].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
@@ -337,7 +293,6 @@ void Level1::initObstacles()
     mObstacles[1].setPosition(getTileCenter(5.0f, 15.0f));
     mObstacles[1].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    // Front-left and front-right ruined pillar bases (row 9, cols 3 and 15)
     mObstacles[2].setEntityType(BLOCK);
     mObstacles[2].setPosition(getTileCenter(9.0f, 3.0f));
     mObstacles[2].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
@@ -346,7 +301,6 @@ void Level1::initObstacles()
     mObstacles[3].setPosition(getTileCenter(9.0f, 15.0f));
     mObstacles[3].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    // South gate stone lantern bases (row 10, cols 7 and 11)
     mObstacles[4].setEntityType(BLOCK);
     mObstacles[4].setPosition(getTileCenter(10.0f, 7.0f));
     mObstacles[4].setColliderDimensions({36.0f, 32.0f});
@@ -355,7 +309,6 @@ void Level1::initObstacles()
     mObstacles[5].setPosition(getTileCenter(10.0f, 11.0f));
     mObstacles[5].setColliderDimensions({36.0f, 32.0f});
 
-    // Invisible barrier sealing the open south gate (row 11, cols 8..10) during combat
     mObstacles[6].setEntityType(BLOCK);
     mObstacles[6].setPosition(getTileCenter(11.1f, 9.0f));
     mObstacles[6].setColliderDimensions({3.0f * LEVEL_1_TILE_SIZE, 36.0f});
@@ -365,10 +318,8 @@ void Level1::initObstacles()
     mObstacles[7].deactivate();
 }
 
-// Load and prepare all resources owned by the first boss arena
 void Level1::initialise()
 {
-    // Populate every layer's 1D tile array before constructing its Map object
     buildGrassData();
     buildFloorData();
     buildDaisData();
@@ -376,7 +327,6 @@ void Level1::initialise()
     buildPropsData();
     buildPlantData();
 
-    // Grass & Stone Ground sheets are 256x256 with 32x32 tiles -> 8 columns x 8 rows
     mGrassMap = new Map(
         LEVEL_1_MAP_COLUMNS,
         LEVEL_1_MAP_ROWS,
@@ -407,7 +357,6 @@ void Level1::initialise()
         8,
         mOrigin);
 
-    // Wall, Props, and Plant sheets are 512x512 with 32x32 tiles -> 16 columns x 16 rows
     mWallMap = new Map(
         LEVEL_1_MAP_COLUMNS,
         LEVEL_1_MAP_ROWS,
@@ -438,46 +387,32 @@ void Level1::initialise()
         16,
         mOrigin);
 
-    // Initialize solid prop/gate blockers and the protagonist
     initObstacles();
     initProtagonist();
     initBoss();
 
-    // Load protagonist combat & movement sound effects owned by this scene
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
-    mFootstepSound = LoadSound("assets/Audio/Protag Footstep.wav");
+    mFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
     mFootstepTimer = 0.0f;
     mLoseHealthSound = LoadSound("assets/Audio/Protag Lose Health.wav");
 
-    // Load the vertical health bar sprite (64x128 px image, top = full health)
-    // Scale it up 2x in renderHUD so it shows at 128x256 on screen
     mPlayerHealthBar = LoadTexture("assets/Health Bars/Protag.png");
 
-    // Load the dodge shader
     mDodgeShader.load("assets/Shaders/dodge.vs", "assets/Shaders/dodge.fs");
 
-    // Load the level music
     mGameState.bgm = LoadMusicStream("assets/Music/Boss Music Level 1.mp3");
-    // Set the music to half-volume
     SetMusicVolume(mGameState.bgm, 0.5f);
-    // Start music immediately
     PlayMusicStream(mGameState.bgm);
-    // Begin this scene without requesting a scene transition
     mGameState.nextSceneID = NO_SCENE;
 }
 
-// Update music, protagonist movement/actions, and arena collisions each fixed step
 void Level1::update(float deltaTime)
 {
     UpdateMusicStream(mGameState.bgm);
 
     if (mGameState.player == nullptr)
         return;
-
-    // Pass mWallMap (solid walls) and mObstacles (pillars/lanterns/gate) as colliders
-
-    // mGameState.map is the walkable floor so it is NOT passed for solid collision
 
     const bool bossCanBlockPlayer =
         mBoss != nullptr &&
@@ -503,8 +438,6 @@ void Level1::update(float deltaTime)
         mObstacles,
         LEVEL_1_OBSTACLE_COUNT);
 
-    // Play one-shot SFX when an attack or dodge started on input
-
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);
 
@@ -513,8 +446,6 @@ void Level1::update(float deltaTime)
 
     if (mGameState.player->consumeLoseHealthSoundPending())
         PlaySound(mLoseHealthSound);
-
-    // Play paced footstep sounds only while actively running (not dodging or swinging)
 
     const bool isRunning =
         !mGameState.player->isDodging() &&
@@ -538,10 +469,8 @@ void Level1::update(float deltaTime)
     updateBoss(deltaTime);
 }
 
-// Draw every arena layer back-to-front, followed by the protagonist, using the dodge shader when the protagonist is dashing
 void Level1::render()
 {
-    // Clear the screen to the scene's configured background color
     ClearBackground(ColorFromHex(mBGColourHexCode));
 
     const bool hasPlayer = mGameState.player != nullptr;
@@ -557,31 +486,25 @@ void Level1::render()
             mDodgeShader.setFloat("dodgeProgress", mGameState.player->getDodgeProgress());
         }
 
-        // Pass 1: Arena world layers (isPlayer = 0 -> expanding teal pulse)
-
         mDodgeShader.setInt("isPlayer", 0);
         mDodgeShader.begin();
     }
 
-    mGrassMap->render();      // 1. Grass & cobblestone entry path
-    mGameState.map->render(); // 2. Stone courtyard floor
-    mDaisMap->render();       // 3. Raised central stone battle platform
-    mWallMap->render();       // 4. Enclosing brick & stone walls
-    mPropsMap->render();      // 5. Rune altar, pillars, lanterns, and rubble
-    mPlantMap->render();      // 6. Outer bushes and grass tufts
+    mGrassMap->render();
+    mGameState.map->render();
+    mDaisMap->render();
+    mWallMap->render();
+    mPropsMap->render();
+    mPlantMap->render();
 
-    // Draw the boss in the world pass so its position follows the arena camera
     renderBoss();
 
     if (mDodgeShader.isLoaded())
     {
-        // End shader mode to flush the arena draw batch before switching isPlayer = 1
         mDodgeShader.end();
 
         if (hasPlayer)
         {
-            // Pass 2: Protagonist (isPlayer = 1 -> smear + phase-shift)
-
             mDodgeShader.setInt("isPlayer", 1);
             mDodgeShader.begin();
             mGameState.player->render();
@@ -594,16 +517,11 @@ void Level1::render()
     }
 }
 
-// Draw the protagonist health bar in screen space (top-left corner of the window)
 void Level1::renderHUD()
 {
-    // Skip drawing if the player or the texture hasn't been loaded yet
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
-    // Health bar dimensions describe the frame and the separate fill capsule
-    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120
-    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule
     const float displayScale = 2.0f;
     const float frameSourceWidth = 50.0f;
     const float fillSourceX = 50.0f;
@@ -612,19 +530,15 @@ void Level1::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
-    // Keep the health ratio between zero and one so the fill stays inside the tube
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
-    // Screen-space position: 14 px from left and top edges so it clears the window border
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    // Draw the fill first so the frame's glass edges and cup sit on top
-    // Crop the fill from the top so the red level drops toward the cup as health falls
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -634,7 +548,6 @@ void Level1::renderHUD()
             cropTop,
             fillFullWidth,
             fillSourceHeight};
-        // Keep the fill at its natural width and align it with the tube
         const Rectangle fillDestination = {
             screenX + tubeOffsetX * displayScale,
             screenY + cropTop * displayScale,
@@ -649,7 +562,6 @@ void Level1::renderHUD()
             WHITE);
     }
 
-    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it
     const Rectangle frameSource = {
         0.0f,
         0.0f,
@@ -668,11 +580,9 @@ void Level1::renderHUD()
         0.0f,
         WHITE);
 
-    // Draw the boss health bar at the bottom of the screen
     renderBossHealthBar();
 }
 
-// Load Teal Rock's four-direction animation sheets and initialize the follower
 void Level1::initBoss()
 {
     const char *idlePaths[4] = {
@@ -696,7 +606,6 @@ void Level1::initBoss()
         "assets/Teal Rock Boss/Swipe Sprites/Right.png",
         "assets/Teal Rock Boss/Swipe Sprites/Front.png"};
 
-    // Load each direction in the same order used by the Direction enum
     for (int direction = 0; direction < 4; direction++)
     {
         mBossIdleTextures[direction] = LoadTexture(idlePaths[direction]);
@@ -705,24 +614,20 @@ void Level1::initBoss()
         mBossSwipeTextures[direction] = LoadTexture(swipePaths[direction]);
     }
 
-    // Load the boss health frame and the requested attack and movement sounds
     mBossHealthBar = LoadTexture("assets/Health Bars/Boss 1.png");
     mBossAttackSound = LoadSound("assets/Audio/Boss 1 Attack.wav");
     mBossFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
 
-    // Spawn Teal Rock in the middle of the arena with a top-down follower AI
     mBoss = new Entity();
     mBoss->setEntityType(NPC);
     mBoss->setAIType(FOLLOWER);
     mBoss->setAIState(FOLLOWING);
-    // Give Teal Rock a higher movement speed so he reaches the player faster
     mBoss->setSpeed(360);
     mBoss->setScale({128.0f, 128.0f});
     mBoss->setColliderDimensions({58.0f, 48.0f});
     mBoss->setPosition(getTileCenter(5.0f, 9.0f));
     mBoss->setDirection(DOWN);
 
-    // Reset boss combat state whenever this scene is initialized
     mBossHealth = BOSS_MAX_HEALTH;
     mBossAttackTimer = 0.0f;
     mBossAttackCooldown = 0.0f;
@@ -730,21 +635,16 @@ void Level1::initBoss()
     mBossAnimationTime = 0.0f;
     mBossAnimationFrame = 0;
     mBossAnimation = BOSS_IDLE;
-    mBossRandomState = static_cast<unsigned int>(GetTime() * 1000.0);
-    if (mBossRandomState == 0u)
-        mBossRandomState = 1u;
     mBossAttackHitApplied = false;
     mBossPlayerHitApplied = false;
     mBossDefeated = false;
 }
 
-// Update player hits, follower movement, boss attacks, and paced footsteps
 void Level1::updateBoss(float deltaTime)
 {
     if (mBoss == nullptr || mBossDefeated)
         return;
 
-    // Apply each player swing once while its active hit frames overlap the boss
     if (!mGameState.player->isAttackHitActive())
         mBossPlayerHitApplied = false;
     else if (!mBossPlayerHitApplied)
@@ -765,7 +665,6 @@ void Level1::updateBoss(float deltaTime)
 
         if (attackOverlapsBoss)
         {
-            // Apply the named player-hit damage value
             mBossHealth -= PLAYER_HIT_DAMAGE;
             if (mBossHealth < 0.0f)
                 mBossHealth = 0.0f;
@@ -775,14 +674,12 @@ void Level1::updateBoss(float deltaTime)
             {
                 mBossDefeated = true;
                 mBoss->deactivate();
-                // Continue to the second level after Teal Rock is defeated
                 mGameState.nextSceneID = LEVEL_2;
                 return;
             }
         }
     }
 
-    // Pause follower movement while an attack animation is playing
     const bool bossIsAttacking =
         mBossAnimation == BOSS_STOMP || mBossAnimation == BOSS_SWIPE;
     if (bossIsAttacking)
@@ -790,7 +687,6 @@ void Level1::updateBoss(float deltaTime)
         mBossAttackTimer += deltaTime;
         updateBossAnimation(deltaTime, false);
 
-        // Get the number of frames in the attack sheet
         const int attackFrameCount = getFrameCount(getBossAnimationTexture());
         if (attackFrameCount <= 0)
         {
@@ -802,7 +698,6 @@ void Level1::updateBoss(float deltaTime)
         }
         const float attackDuration = attackFrameCount / BOSS_ANIMATION_FPS;
 
-        // Resolve the attack once near the middle of its animation
         if (!mBossAttackHitApplied &&
             mBossAttackTimer >= attackDuration * 0.55f)
         {
@@ -825,7 +720,6 @@ void Level1::updateBoss(float deltaTime)
         return;
     }
 
-    // Let the FOLLOWER AI move toward the player and collide with arena geometry
     Entity *playerBlocker = mGameState.player->isDodging() ? nullptr : mGameState.player;
 
     mBoss->update(
@@ -836,7 +730,6 @@ void Level1::updateBoss(float deltaTime)
         LEVEL_1_OBSTACLE_COUNT - 1,
         playerBlocker);
 
-    // Play a short footstep sound at a steady interval while Teal Rock moves
     if (GetLength(mBoss->getVelocity()) > 1.0f)
     {
         mBossFootstepTimer -= deltaTime;
@@ -851,32 +744,28 @@ void Level1::updateBoss(float deltaTime)
         mBossFootstepTimer = 0.0f;
     }
 
-    // Choose a random stomp or swipe when the boss reaches the player
     if (mBossAttackCooldown > 0.0f)
         mBossAttackCooldown -= deltaTime;
     if (mBossAttackCooldown <= 0.0f &&
         Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < BOSS_ATTACK_TRIGGER_DISTANCE)
     {
-        mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
-        const unsigned int attackChoice = (mBossRandomState >> 16) & 1u;
+        const int attackChoice = GetRandomValue(0, 1);
         faceBossTowardPlayer();
         mBoss->setMovement({0.0f, 0.0f});
         mBoss->setVelocity({0.0f, 0.0f});
         mBossAttackTimer = 0.0f;
         mBossAttackHitApplied = false;
-        setBossAnimation(attackChoice == 0u ? BOSS_STOMP : BOSS_SWIPE);
+        setBossAnimation(attackChoice == 0 ? BOSS_STOMP : BOSS_SWIPE);
         PlaySound(mBossAttackSound);
         return;
     }
 
-    // Select idle or walk animation based on the follower's current movement
     const BossAnimation movementAnimation =
         GetLength(mBoss->getMovement()) > 0.0f ? BOSS_WALK : BOSS_IDLE;
     setBossAnimation(movementAnimation);
     updateBossAnimation(deltaTime, true);
 }
 
-// Return the directional sprite sheet for the current boss animation
 Texture2D Level1::getBossAnimationTexture() const
 {
     const int direction = static_cast<int>(mBoss->getDirection());
@@ -894,7 +783,6 @@ Texture2D Level1::getBossAnimationTexture() const
     }
 }
 
-// Reset the frame and timer whenever the boss changes animation
 void Level1::setBossAnimation(BossAnimation animation)
 {
     if (mBossAnimation == animation)
@@ -905,10 +793,8 @@ void Level1::setBossAnimation(BossAnimation animation)
     mBossAnimationTime = 0.0f;
 }
 
-// Advance through frames at ten frames per second and optionally loop the sheet
 void Level1::updateBossAnimation(float deltaTime, bool loops)
 {
-    // Use the shared helper and animation frame-rate setting
     const int frameCount = getFrameCount(getBossAnimationTexture());
     if (frameCount <= 0)
         return;
@@ -928,7 +814,6 @@ void Level1::updateBossAnimation(float deltaTime, bool loops)
     }
 }
 
-// Face Teal Rock toward the player using its nearest cardinal direction
 void Level1::faceBossTowardPlayer()
 {
     const Vector2 bossPosition = mBoss->getPosition();
@@ -942,7 +827,6 @@ void Level1::faceBossTowardPlayer()
         mBoss->setDirection(differenceY < 0.0f ? UP : DOWN);
 }
 
-// Check the selected stomp radius or the forward swipe range
 bool Level1::bossAttackHitsPlayer() const
 {
     const Vector2 bossPosition = mBoss->getPosition();
@@ -981,14 +865,12 @@ bool Level1::bossAttackHitsPlayer() const
     }
 }
 
-// Draw Teal Rock's current animation frame at its entity position
 void Level1::renderBoss()
 {
     if (mBoss == nullptr || mBossDefeated || !mBoss->isActive())
         return;
 
     const Texture2D texture = getBossAnimationTexture();
-    // Get the number of frames in the current boss animation
     const int frameCount = getFrameCount(texture);
     if (frameCount <= 0)
         return;
@@ -1013,8 +895,6 @@ void Level1::renderBoss()
         WHITE);
 }
 
-// Draw Teal Rock's health fill behind its frame using the Boss 1 artwork coordinates
-// The 128x64 sheet holds the thorn frame in y 0 to 43 and a loose fill strip at x 32 to 115, y 48 to 61
 void Level1::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
@@ -1027,23 +907,18 @@ void Level1::renderBossHealthBar()
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
 
-    // Keep the fill strip inside the thorns with its 14 px height and 113 px width
     const float fillSourceX = 32.0f;
     const float fillSourceY = 48.0f;
     const float fillFullWidth = 82.0f;
     const float fillHeight = 14.0f;
-    // Center the strip on the open area of the frame
     const float fillDestinationOffsetY = 16.0f;
 
-    // Keep the health ratio between zero and one so the fill stays inside the frame
     float healthRatio = mBossHealth / BOSS_MAX_HEALTH;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
-    // Draw the fill first and crop it from the left so the thorns overlap its edges
-    // Its source and destination heights now match, so it is no longer stretched
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {
@@ -1083,19 +958,22 @@ void Level1::renderBossHealthBar()
         {0.0f, 0.0f},
         0.0f,
         WHITE);
+
+    DrawText(
+        "Teal Minotaur",
+        static_cast<int>(frameDestination.x),
+        static_cast<int>(frameDestination.y - 15.0f),
+        24,
+        WHITE);
 }
 
-// Release all heap and Raylib resources owned by Level1
 void Level1::shutdown()
 {
-    // Unload the GPU dodge shader safely
     mDodgeShader.unload();
 
-    // Delete Teal Rock before unloading the sprite sheets used to draw it
     delete mBoss;
     mBoss = nullptr;
 
-    // Release every directional boss animation texture
     for (int direction = 0; direction < 4; direction++)
     {
         UnloadTexture(mBossIdleTextures[direction]);
@@ -1108,7 +986,6 @@ void Level1::shutdown()
         mBossSwipeTextures[direction] = {};
     }
 
-    // Release the boss HUD artwork and combat sounds
     UnloadTexture(mBossHealthBar);
     mBossHealthBar = {};
     UnloadSound(mBossAttackSound);
@@ -1116,12 +993,8 @@ void Level1::shutdown()
     UnloadSound(mBossFootstepSound);
     mBossFootstepSound = {};
 
-    // Delete the protagonist and clear the pointer so repeated shutdown() calls are safe
-
     delete mGameState.player;
     mGameState.player = nullptr;
-
-    // Delete every Map and clear its pointer
 
     delete mPlantMap;
     mPlantMap = nullptr;
@@ -1141,8 +1014,6 @@ void Level1::shutdown()
     delete mGrassMap;
     mGrassMap = nullptr;
 
-    // Unload sound effects and music
-
     UnloadSound(mAttackSound);
     mAttackSound = {};
     UnloadSound(mDodgeSound);
@@ -1157,6 +1028,5 @@ void Level1::shutdown()
 
     UnloadMusicStream(mGameState.bgm);
     mGameState.bgm = {};
-    // Clear any pending transition before leaving or restarting the scene
     mGameState.nextSceneID = NO_SCENE;
 }
