@@ -10,13 +10,17 @@ LoseScene::~LoseScene()
 
 void LoseScene::initialise()
 {
-    // Play the lose sound when the scene opens
-    mLoseSound = LoadSound("assets/Music/Lose Music.mp3");
-    PlaySound(mLoseSound);
+    // Start the defeat music
+    mGameState.bgm = LoadMusicStream("assets/Music/Lose Music.mp3");
+    SetMusicVolume(mGameState.bgm, 0.5f);
+    PlayMusicStream(mGameState.bgm);
     mGameState.nextSceneID = NO_SCENE;
 }
 
-void LoseScene::update(float) {}
+void LoseScene::update(float)
+{
+    UpdateMusicStream(mGameState.bgm);
+}
 
 void LoseScene::render()
 {
@@ -33,8 +37,8 @@ void LoseScene::render()
 
 void LoseScene::shutdown()
 {
-    // Release the lose sound
-    UnloadSound(mLoseSound);
-    mLoseSound = {};
+    // Release the defeat music
+    UnloadMusicStream(mGameState.bgm);
+    mGameState.bgm = {};
     mGameState.nextSceneID = NO_SCENE;
 }

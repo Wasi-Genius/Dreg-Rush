@@ -18,7 +18,7 @@ void main()
     fragTexCoord = vertexTexCoord;
     fragColor    = vertexColor;
 
-    // Save the vertex's 2D position so the fragment shader can measure real pixel distances from the player and the dodge starting point
+    // Pass world position to the fragment shader for dash-distance checks
     fragPosition = vertexPosition.xy;
 
     // Transform the 3D vertex into clip space so the GPU knows where to draw it on screen

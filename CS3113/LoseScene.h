@@ -5,9 +5,6 @@
 
 class LoseScene : public Scene
 {
-private:
-    Sound mLoseSound{};
-
 public:
     LoseScene(Vector2 origin, const char *bgColourHexCode);
     ~LoseScene() override;

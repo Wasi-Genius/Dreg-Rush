@@ -8,7 +8,7 @@ Level1::Level1(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
 // Count the square animation frames laid out in one row of a sprite sheet
-// Returns 0 for an unloaded texture so callers can skip drawing safely.
+// Returns 0 for an unloaded texture so callers can skip drawing safely
 static int getFrameCount(const Texture2D &texture)
 {
     if (texture.height <= 0 || texture.width <= 0)
@@ -22,7 +22,7 @@ Level1::~Level1()
     shutdown();
 }
 
-// Convert a 2D (row, column) grid position into a 1D row-major array index and store a 1-based atlas tile ID (0 leaves the cell empty/transparent)
+// Store a 1-based atlas tile ID at the given row and column, with 0 for an empty cell
 void Level1::setTile(
     unsigned int *layerData,
     int row,
@@ -38,7 +38,7 @@ void Level1::setTile(
     layerData[row * LEVEL_1_MAP_COLUMNS + column] = tileID;
 }
 
-// Convert a (row, column) tile coordinate into world-space center coordinates using the floor map's top-left boundary so entities align cleanly with tiles
+// Convert a tile coordinate to its world-space center
 Vector2 Level1::getTileCenter(float row, float column) const
 {
     return {
@@ -79,7 +79,7 @@ void Level1::buildGrassData()
     setTile(mGrassData, 12, 10, 44);
 }
 
-// Layer 2: Fill the walkable arena courtyard floor with seamless stone.
+// Layer 2: Fill the walkable arena courtyard floor with seamless stone
 // Uses "TX Tileset Stone Ground.png" (256x256 px, 32x32 px per tile -> 8 columns x 8 rows)
 void Level1::buildFloorData()
 {
@@ -98,7 +98,7 @@ void Level1::buildFloorData()
     }
 }
 
-// Layer 3: Place a raised 7x5 stone battle dais in the center of the arena.
+// Layer 3: Place a raised 7x5 stone battle dais in the center of the arena
 // Uses "TX Tileset Stone Ground.png" (8x8 atlas)
 void Level1::buildDaisData()
 {
@@ -140,8 +140,8 @@ void Level1::buildDaisData()
 }
 
 // Layer 4: Enclose the arena with top-down stone walls
-// Uses "TX Tileset Wall.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows).
-// Because mWallMap is passed as the collision map to Entity::update, any nonzero tile here also acts as a solid wall barrier for the protagonist.
+// Uses "TX Tileset Wall.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows)
+// Nonzero wall tiles also block the protagonist during collision checks
 void Level1::buildWallData()
 {
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
@@ -198,7 +198,7 @@ void Level1::buildWallData()
     }
 }
 
-// Layer 5: Place props over the stone floor and dais.
+// Layer 5: Place props over the stone floor and dais
 // Uses "TX Props.png" (512x512 px, 32x32 px per tile -> 16 columns x 16 rows)
 void Level1::buildPropsData()
 {
@@ -279,7 +279,7 @@ void Level1::buildPlantData()
     setTile(mPlantData, 11, 14, 195);
 }
 
-// Configure the protagonist Entity with 4-way IDLE, RUN, and ATTACK 1 sprite sheets, top-down movement, foot-aligned collision, and fast-paced dodge settings
+// Load directional animations and set the protagonist's movement and collider sizes
 void Level1::initProtagonist()
 {
     // All protagonist sprite sheets are 768x80 px: 1 row of 8 frames (96x80 px each)
@@ -308,7 +308,7 @@ void Level1::initProtagonist()
     // Scale the protagonist frames down so the hero appears smaller on screen
     mGameState.player->setScale({144.0f, 120.0f});
 
-    // Place the collision box over the protagonist's feet so hair/shoulders can overlap lower edges of walls and pillar tops naturally in top-down view
+    // Align the collider with the protagonist's feet for top-down depth
     mGameState.player->setColliderDimensions({30.0f, 24.0f});
     mGameState.player->setColliderOffset({0.0f, 22.0f});
     mGameState.player->setSpeed(285);
@@ -325,7 +325,7 @@ void Level1::initProtagonist()
     mGameState.player->setDirection(UP);
 }
 
-// Create invisible solid collision boxes at pillar bases, lanterns, and the south gate so the protagonist cannot walk through stone props or off the bottom of the screen
+// Add solid colliders to pillar and lantern bases and the south gate
 void Level1::initObstacles()
 {
     // Back-left and back-right intact pillar bases (row 5, cols 3 and 15)
@@ -448,7 +448,6 @@ void Level1::initialise()
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
     mFootstepSound = LoadSound("assets/Audio/Protag Footstep.wav");
     mFootstepTimer = 0.0f;
-    SetSoundVolume(mFootstepSound, 0.25f);
     mLoseHealthSound = LoadSound("assets/Audio/Protag Lose Health.wav");
 
     // Load the vertical health bar sprite (64x128 px image, top = full health)
@@ -603,8 +602,8 @@ void Level1::renderHUD()
         return;
 
     // Health bar dimensions describe the frame and the separate fill capsule
-    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
-    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule.
+    // The 64x128 sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120
+    // The glass tube in the frame is 11 px wide (x 27 to 37), exactly as wide as the fill capsule
     const float displayScale = 2.0f;
     const float frameSourceWidth = 50.0f;
     const float fillSourceX = 50.0f;
@@ -650,7 +649,7 @@ void Level1::renderHUD()
             WHITE);
     }
 
-    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it.
+    // The frame crop stops at x 50 so the loose fill capsule on the right is never drawn as part of it
     const Rectangle frameSource = {
         0.0f,
         0.0f,
@@ -1015,7 +1014,7 @@ void Level1::renderBoss()
 }
 
 // Draw Teal Rock's health fill behind its frame using the Boss 1 artwork coordinates
-// The 128x64 sheet holds the thorn frame in y 0 to 43 and a loose fill strip at x 32 to 115, y 48 to 61.
+// The 128x64 sheet holds the thorn frame in y 0 to 43 and a loose fill strip at x 32 to 115, y 48 to 61
 void Level1::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
@@ -1044,7 +1043,7 @@ void Level1::renderBossHealthBar()
         healthRatio = 1.0f;
 
     // Draw the fill first and crop it from the left so the thorns overlap its edges
-    // Its source and destination heights now match, so it is no longer stretched.
+    // Its source and destination heights now match, so it is no longer stretched
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {

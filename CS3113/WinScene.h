@@ -5,9 +5,6 @@
 
 class WinScene : public Scene
 {
-private:
-    Sound mVictorySound{};
-
 public:
     WinScene(Vector2 origin, const char *bgColourHexCode);
     ~WinScene() override;

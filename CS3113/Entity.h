@@ -73,13 +73,7 @@ private:
     bool mIsIdleAnimating = false;
     bool mIsAttacking = false;
 
-    // Fast-paced dodge-dash:
-    // While mIsDodging is true:
-    //   1. The player moves rapidly in the locked mDodgeDirection
-    //   2. Player movement input cannot stop or redirect the dash mid-flight
-    //   3. Player attacks are locked out until the dash finishes
-    //   4. isInvulnerable() returns true so incoming damage is negated
-    //   5. Level1 passes dodge state to dodge.fs so the GPU renders the effect
+    // A dodge locks movement direction, prevents attacks and damage, and drives the dash shader
 
     bool mIsDodging = false;
     Vector2 mDodgeOrigin{0.0f, 0.0f};

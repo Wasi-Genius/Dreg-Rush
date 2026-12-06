@@ -3,7 +3,7 @@
 
 #include "cs3113.h"
 
-// Handles loading a vertex/fragment shader pair, binding/unbinding it around draw calls, and uploading CPU values into GLSL uniforms.
+// Load a shader pair, bind it for drawing, and upload its uniforms
 class ShaderProgram
 {
 private:

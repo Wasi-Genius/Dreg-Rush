@@ -2,6 +2,9 @@
 
 Color ColorFromHex(const char *hex)
 {
+    if (hex == nullptr)
+        return RAYWHITE;
+
     // Skip the optional leading marker
     if (hex[0] == '#') hex++;
 
@@ -41,10 +44,16 @@ float GetLength(const Vector2 vector)
     );
 }
 
-// Change a vector to unit length while keeping its direction
+// Change a nonzero vector to unit length while keeping its direction
 void Normalise(Vector2 *vector)
 {
+    if (vector == nullptr)
+        return;
+
     float magnitude = GetLength(*vector);
+
+    if (magnitude <= 0.0f)
+        return;
 
     vector->x /= magnitude;
     vector->y /= magnitude;

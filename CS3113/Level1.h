@@ -19,9 +19,9 @@ private:
     };
 
     // Grid dimensions of the Level 1 boss arena:
-    // 19 columns x 13 rows at 64 px per tile = 1216 x 832 world pixels.
+    // 19 columns x 13 rows at 64 px per tile = 1216 x 832 world pixels
     // Centered at ORIGIN (600, 400), this fills the entire 1200 x 800 window
-    // and gives an odd column/row count so a 3x3 altar sits dead center at (row 6, col 9).
+    // and gives an odd column/row count so a 3x3 altar sits dead center at (row 6, col 9)
     static constexpr int LEVEL_1_MAP_COLUMNS = 19;
     static constexpr int LEVEL_1_MAP_ROWS = 13;
     // Each 32x32 pixel-art tile is scaled 2x to 64x64 pixels on screen
@@ -39,8 +39,8 @@ private:
     static constexpr float BOSS_ATTACK_TRIGGER_DISTANCE = 75.0f;
     static constexpr float BOSS_ANIMATION_FPS = 10.0f;
 
-    // Flat row-major tile-ID arrays (index = row * LEVEL_1_MAP_COLUMNS + column).
-    // Tile ID 0 means empty/transparent; IDs >= 1 are 1-based cells in the atlas.
+    // Flat row-major tile-ID arrays (index = row * LEVEL_1_MAP_COLUMNS + column)
+    // Tile ID 0 means empty/transparent; IDs >= 1 are 1-based cells in the atlas
     unsigned int mGrassData[LEVEL_1_MAP_CELLS] = {};
     unsigned int mFloorData[LEVEL_1_MAP_CELLS] = {};
     unsigned int mDaisData[LEVEL_1_MAP_CELLS] = {};
@@ -118,7 +118,7 @@ public:
     void render() override;
     // renderHUD draws screen-space elements (health bar) after EndMode2D in main
     void renderHUD() override;
-    // Shutdown removes all heap allocations and unloaded Raylib resources
+    // Shutdown deletes scene objects and releases loaded Raylib resources
     void shutdown() override;
 
 private:

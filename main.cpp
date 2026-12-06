@@ -146,7 +146,7 @@ void processInput()
         const Music activeMusic = gCurrentScene->getState().bgm;
         if (activeMusic.stream.buffer != nullptr)
         {
-            // These Raylib music-stream controls are the approved pause exception
+            // Pause or resume the active streamed track
             if (gIsPaused)
                 PauseMusicStream(activeMusic);
             else

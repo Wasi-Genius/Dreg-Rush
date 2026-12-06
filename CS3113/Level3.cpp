@@ -1,19 +1,19 @@
 #include "Level3.h"
 
-// Create the scene with default world coordinates and a dark forest background.
+// Create the scene with default world coordinates and a dark forest background
 Level3::Level3() : Scene{{0.0f, 0.0f}, "#1d2b1f"} {}
 
-// Create the scene at the shared game origin.
+// Create the scene at the shared game origin
 Level3::Level3(Vector2 origin, const char *bgColourHexCode)
     : Scene{origin, bgColourHexCode} {}
 
-// Release scene-owned resources when the scene is deleted.
+// Release scene-owned resources when the scene is deleted
 Level3::~Level3()
 {
     shutdown();
 }
 
-// Store a tile ID when its row and column are inside the map.
+// Store a tile ID when its row and column are inside the map
 void Level3::setTile(
     unsigned int *layerData,
     int row,
@@ -29,7 +29,7 @@ void Level3::setTile(
     layerData[row * LEVEL_3_MAP_COLUMNS + column] = tileID;
 }
 
-// Find the world-space center of a tile.
+// Find the world-space center of a tile
 Vector2 Level3::getTileCenter(float row, float column) const
 {
     return {
@@ -37,7 +37,7 @@ Vector2 Level3::getTileCenter(float row, float column) const
         mGameState.map->getTopBoundary() + (row + 0.5f) * LEVEL_3_TILE_SIZE};
 }
 
-// Find the world-space top-left corner of a tile.
+// Find the world-space top-left corner of a tile
 Vector2 Level3::getTileTopLeft(int row, int column) const
 {
     return {
@@ -45,7 +45,7 @@ Vector2 Level3::getTileTopLeft(int row, int column) const
         mGameState.map->getTopBoundary() + row * LEVEL_3_TILE_SIZE};
 }
 
-// Mark the forest and wall outside the courtyard as solid.
+// Mark the forest and wall outside the courtyard as solid
 void Level3::buildSolidData()
 {
     for (int i = 0; i < LEVEL_3_MAP_CELLS; i++)
@@ -58,7 +58,7 @@ void Level3::buildSolidData()
     }
 }
 
-// Give each solid prop a small collider at the base of its sprite.
+// Give each solid prop a small collider at the base of its sprite
 void Level3::buildPropColliders()
 {
     const float solidPropBases[LEVEL_3_SOLID_PROP_COUNT][4] = {
@@ -87,7 +87,7 @@ void Level3::buildPropColliders()
         mPropColliders[i].setColliderOffset({0.0f, 0.0f});
         mPropColliders[i].activate();
 
-        // Remember each base as a world-space rectangle so teleports can avoid it.
+        // Remember each base as a world-space rectangle so teleports can avoid it
         mSolidPropBounds[i] = {
             mapLeft + solidPropBases[i][0] * LEVEL_3_TILE_SIZE - solidPropBases[i][2] / 2.0f,
             mapTop + solidPropBases[i][1] * LEVEL_3_TILE_SIZE - colliderHeight,
@@ -96,7 +96,7 @@ void Level3::buildPropColliders()
     }
 }
 
-// Add one decoration to the list.
+// Add one decoration to the list
 void Level3::addProp(
     PropSheet sheet,
     PropLayer layer,
@@ -107,33 +107,33 @@ void Level3::addProp(
     mProps.push_back({sheet, layer, source, column, row});
 }
 
-// Place every decoration and sort the list so props with a lower anchor row come first.
-// Every source rectangle is a tight crop of a sprite in the Level 3 art pack.
+// Place every decoration and sort the list so props with a lower anchor row come first
+// Every source rectangle is a tight crop of a sprite in the Level 3 art pack
 void Level3::buildPropData()
 {
     mProps.clear();
 
-    // Tree crops from the Plants sheet, one set in dark green and one in autumn orange.
+    // Tree crops from the Plants sheet, one set in dark green and one in autumn orange
     const Rectangle greenTrees[6] = {
         {7.0f, 436.0f, 109.0f, 189.0f}, {127.0f, 433.0f, 118.0f, 150.0f}, {258.0f, 444.0f, 84.0f, 125.0f}, {361.0f, 463.0f, 84.0f, 110.0f}, {459.0f, 472.0f, 73.0f, 99.0f}, {548.0f, 443.0f, 119.0f, 125.0f}};
     const Rectangle autumnTrees[6] = {
         {9.0f, 632.0f, 109.0f, 189.0f}, {129.0f, 632.0f, 118.0f, 150.0f}, {260.0f, 643.0f, 84.0f, 125.0f}, {363.0f, 662.0f, 84.0f, 110.0f}, {461.0f, 671.0f, 73.0f, 99.0f}, {550.0f, 642.0f, 119.0f, 125.0f}};
 
-    // Autumn bushes and stumps from the Plants sheet.
+    // Autumn bushes and stumps from the Plants sheet
     const Rectangle smallBush = {703.0f, 651.0f, 33.0f, 23.0f};
     const Rectangle mediumBush = {823.0f, 642.0f, 47.0f, 38.0f};
     const Rectangle largeBush = {884.0f, 638.0f, 54.0f, 46.0f};
     const Rectangle smallStump = {698.0f, 751.0f, 23.0f, 23.0f};
     const Rectangle largeStump = {724.0f, 749.0f, 38.0f, 25.0f};
 
-    // Ground layer: a ring of stones with a dais in the middle forms the boss arena.
+    // Ground layer: a ring of stones with a dais in the middle forms the boss arena
     addProp(SHEET_PROPS, LAYER_GROUND, {324.0f, 394.0f, 184.0f, 113.0f}, 9.5f, 9.15f);
     addProp(SHEET_PROPS, LAYER_GROUND, {234.0f, 261.0f, 82.0f, 35.0f}, 9.5f, 8.35f);
-    // Ground layer: stepping stones lead toward the arena from the south.
+    // Ground layer: stepping stones lead toward the arena from the south
     addProp(SHEET_PROPS, LAYER_GROUND, {220.0f, 328.0f, 102.0f, 61.0f}, 9.0f, 11.5f);
     addProp(SHEET_PROPS, LAYER_GROUND, {220.0f, 328.0f, 102.0f, 61.0f}, 10.0f, 12.6f);
 
-    // Backdrop layer: a row of forest trees stands behind the arcade wall.
+    // Backdrop layer: a row of forest trees stands behind the arcade wall
     addProp(SHEET_PLANTS, LAYER_BACKDROP, autumnTrees[3], 1.2f, 2.35f);
     addProp(SHEET_PLANTS, LAYER_BACKDROP, greenTrees[3], 3.0f, 2.35f);
     addProp(SHEET_PLANTS, LAYER_BACKDROP, autumnTrees[4], 4.8f, 2.35f);
@@ -143,23 +143,23 @@ void Level3::buildPropData()
     addProp(SHEET_PLANTS, LAYER_BACKDROP, greenTrees[3], 16.0f, 2.35f);
     addProp(SHEET_PLANTS, LAYER_BACKDROP, autumnTrees[3], 17.8f, 2.35f);
 
-    // Standing layer: two angel statues flank the portal.
+    // Standing layer: two angel statues flank the portal
     addProp(SHEET_PROPS, LAYER_STANDING, {205.0f, 16.0f, 51.0f, 160.0f}, 6.2f, 4.9f);
     addProp(SHEET_PROPS, LAYER_STANDING, {304.0f, 16.0f, 51.0f, 160.0f}, 12.8f, 4.9f);
 
-    // Standing layer: four dark obelisks mark the corners of the arena.
+    // Standing layer: four dark obelisks mark the corners of the arena
     addProp(SHEET_PROPS, LAYER_STANDING, {16.0f, 16.0f, 32.0f, 80.0f}, 4.2f, 6.0f);
     addProp(SHEET_PROPS, LAYER_STANDING, {16.0f, 16.0f, 32.0f, 80.0f}, 14.8f, 6.0f);
     addProp(SHEET_PROPS, LAYER_STANDING, {16.0f, 16.0f, 32.0f, 80.0f}, 4.2f, 10.0f);
     addProp(SHEET_PROPS, LAYER_STANDING, {16.0f, 16.0f, 32.0f, 80.0f}, 14.8f, 10.0f);
 
-    // Standing layer: tall rock spires on the sides and small rock piles near the south.
+    // Standing layer: tall rock spires on the sides and small rock piles near the south
     addProp(SHEET_PROPS, LAYER_STANDING, {2.0f, 376.0f, 59.0f, 70.0f}, 2.0f, 6.8f);
     addProp(SHEET_PROPS, LAYER_STANDING, {113.0f, 380.0f, 59.0f, 66.0f}, 17.1f, 6.9f);
     addProp(SHEET_PROPS, LAYER_STANDING, {2.0f, 449.0f, 62.0f, 28.0f}, 16.3f, 11.2f);
     addProp(SHEET_PROPS, LAYER_STANDING, {0.0f, 482.0f, 64.0f, 30.0f}, 2.9f, 11.3f);
 
-    // Standing layer: large trees frame the left and right edges.
+    // Standing layer: large trees frame the left and right edges
     addProp(SHEET_PLANTS, LAYER_STANDING, autumnTrees[3], 0.6f, 5.0f);
     addProp(SHEET_PLANTS, LAYER_STANDING, greenTrees[3], 18.4f, 5.0f);
     addProp(SHEET_PLANTS, LAYER_STANDING, autumnTrees[2], 0.8f, 7.2f);
@@ -167,7 +167,7 @@ void Level3::buildPropData()
     addProp(SHEET_PLANTS, LAYER_STANDING, greenTrees[1], 0.6f, 11.0f);
     addProp(SHEET_PLANTS, LAYER_STANDING, autumnTrees[1], 18.4f, 11.2f);
 
-    // Standing layer: bushes, stumps, and small trees fill the south edge and leave the middle open.
+    // Standing layer: bushes, stumps, and small trees fill the south edge and leave the middle open
     addProp(SHEET_PLANTS, LAYER_STANDING, autumnTrees[4], 1.0f, 12.9f);
     addProp(SHEET_PLANTS, LAYER_STANDING, smallBush, 3.0f, 12.8f);
     addProp(SHEET_PLANTS, LAYER_STANDING, largeBush, 5.0f, 12.9f);
@@ -177,8 +177,8 @@ void Level3::buildPropData()
     addProp(SHEET_PLANTS, LAYER_STANDING, largeBush, 15.5f, 12.9f);
     addProp(SHEET_PLANTS, LAYER_STANDING, greenTrees[4], 17.6f, 12.9f);
 
-    // Sort the list by anchor row with a simple insertion sort so deeper props draw later.
-    // The sort keeps the original order of props that share the same row.
+    // Sort the list by anchor row with a simple insertion sort so deeper props draw later
+    // The sort keeps the original order of props that share the same row
     for (size_t i = 1; i < mProps.size(); i++)
     {
         const Prop current = mProps[i];
@@ -192,7 +192,7 @@ void Level3::buildPropData()
     }
 }
 
-// Draw one sprite so its bottom center sits on a tile-unit anchor.
+// Draw one sprite so its bottom center sits on a tile-unit anchor
 void Level3::drawSprite(
     const Texture2D &texture,
     Rectangle source,
@@ -212,7 +212,7 @@ void Level3::drawSprite(
     DrawTexturePro(texture, source, destination, {0.0f, 0.0f}, 0.0f, WHITE);
 }
 
-// Cover the whole map with the flat green grass tile from the Grass sheet.
+// Cover the whole map with the flat green grass tile from the Grass sheet
 void Level3::renderGroundTiles()
 {
     if (mGrassTexture.id == 0 || mGameState.map == nullptr)
@@ -241,14 +241,14 @@ void Level3::renderGroundTiles()
     }
 }
 
-// Scatter grass tufts and tiny flowers over the courtyard using a repeatable number pattern.
-// The center of the arena is skipped so the stone ring stays clean.
+// Scatter grass tufts and tiny flowers over the courtyard using a repeatable number pattern
+// The center of the arena is skipped so the stone ring stays clean
 void Level3::renderGroundDecals()
 {
     if (mDecalTexture.id == 0 || mGameState.map == nullptr)
         return;
 
-    // Eight tuft cells and eight flower cells from the 32 px grid of the decal sheet.
+    // Eight tuft cells and eight flower cells from the 32 px grid of the decal sheet
     const Rectangle tufts[8] = {
         {128.0f, 0.0f, 32.0f, 32.0f}, {160.0f, 0.0f, 32.0f, 32.0f}, {192.0f, 0.0f, 32.0f, 32.0f}, {224.0f, 0.0f, 32.0f, 32.0f}, {128.0f, 32.0f, 32.0f, 32.0f}, {160.0f, 32.0f, 32.0f, 32.0f}, {192.0f, 32.0f, 32.0f, 32.0f}, {160.0f, 64.0f, 32.0f, 32.0f}};
     const Rectangle flowers[8] = {
@@ -265,13 +265,13 @@ void Level3::renderGroundDecals()
         const float x = column * LEVEL_3_TILE_SIZE + static_cast<float>((hash * 13) % 48);
         const float y = row * LEVEL_3_TILE_SIZE + static_cast<float>((hash * 7) % 48);
 
-        // Skip the middle of the courtyard where the stone ring sits.
+        // Skip the middle of the courtyard where the stone ring sits
         const float tileX = x / LEVEL_3_TILE_SIZE;
         const float tileY = y / LEVEL_3_TILE_SIZE;
         if (tileX >= 7.0f && tileX <= 12.0f && tileY >= 6.0f && tileY <= 10.0f)
             continue;
 
-        // Two out of every three decals are grass tufts and the rest are flowers.
+        // Two out of every three decals are grass tufts and the rest are flowers
         const Rectangle source = (i % 3 != 0) ? tufts[hash % 8] : flowers[hash % 8];
         const Rectangle destination = {
             mapTopLeft.x + x,
@@ -288,8 +288,8 @@ void Level3::renderGroundDecals()
     }
 }
 
-// Draw the props of one layer whose base row falls after afterY and up to upToY.
-// Standing props are drawn in several slices so the protagonist and the knight can slip in between them.
+// Draw the props of one layer whose base row falls after afterY and up to upToY
+// Standing props are drawn in several slices so the protagonist and the knight can slip in between them
 void Level3::renderProps(PropLayer layer, float afterY, float upToY)
 {
     if (mGameState.map == nullptr)
@@ -302,7 +302,7 @@ void Level3::renderProps(PropLayer layer, float afterY, float upToY)
         if (prop.layer != layer)
             continue;
 
-        // A prop belongs to this slice when its base sits between the two world heights.
+        // A prop belongs to this slice when its base sits between the two world heights
         const float anchorY = mapTop + prop.row * LEVEL_3_TILE_SIZE;
         if (anchorY <= afterY || anchorY > upToY)
             continue;
@@ -315,8 +315,8 @@ void Level3::renderProps(PropLayer layer, float afterY, float upToY)
     }
 }
 
-// Draw the north arcade wall as nine arches from the Wall sheet.
-// Each 64x64 arch is drawn at 2x, so the row spans most of the map's width.
+// Draw the north arcade wall as nine arches from the Wall sheet
+// Each 64x64 arch is drawn at 2x, so the row spans most of the map's width
 void Level3::renderWall()
 {
     if (mWallTexture.id == 0 || mGameState.map == nullptr)
@@ -324,12 +324,12 @@ void Level3::renderWall()
 
     const Vector2 wallTopLeft = getTileTopLeft(WALL_TOP_ROW, 0);
     const float archSize = WALL_ARCH_SOURCE_SIZE * LEVEL_3_TILE_SCALE;
-    // Half a tile of margin on each side centers the nine arches in the map.
+    // Half a tile of margin on each side centers the nine arches in the map
     const float marginX = (LEVEL_3_MAP_COLUMNS * LEVEL_3_TILE_SIZE - WALL_ARCH_COUNT * archSize) * 0.5f;
 
     for (int i = 0; i < WALL_ARCH_COUNT; i++)
     {
-        // The clean arch strip starts at x 640, y 640 on the Wall sheet.
+        // The clean arch strip starts at x 640, y 640 on the Wall sheet
         const Rectangle source = {
             640.0f + static_cast<float>((i % WALL_ARCH_VARIANTS) * WALL_ARCH_SOURCE_SIZE),
             640.0f,
@@ -350,8 +350,8 @@ void Level3::renderWall()
     }
 }
 
-// Draw the animated portal on its rocky mound in front of the wall.
-// The opening plays once and then the last dark swirl frames loop.
+// Draw the animated portal on its rocky mound in front of the wall
+// The opening plays once and then the last dark swirl frames loop
 void Level3::renderPortal()
 {
     if (mPortalTexture.id == 0 || mGameState.map == nullptr)
@@ -371,7 +371,7 @@ void Level3::renderPortal()
     drawSprite(mPortalTexture, source, PORTAL_COLUMN, PORTAL_ROW, LEVEL_3_PROP_SCALE);
 }
 
-// Load directional player animations and place the player near the south entrance.
+// Load directional player animations and place the player near the south entrance
 void Level3::initProtagonist()
 {
     const std::vector<int> eightFrames = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -407,19 +407,19 @@ void Level3::initProtagonist()
     mGameState.player->setDirectionalAttackAnimations(
         attackPaths, sheetDimensions, eightFrames, 30);
 
-    // Spawn on the stepping stones at the south of the courtyard facing the portal.
+    // Spawn on the stepping stones at the south of the courtyard facing the portal
     mGameState.player->setPosition(getTileCenter(10.0f, 9.0f));
     mGameState.player->setDirection(UP);
 }
 
-// Load the collision map, decorations, textures, player, effects, and audio for this level.
+// Load the collision map, decorations, textures, player, effects, and audio for this level
 void Level3::initialise()
 {
     buildSolidData();
     buildPropData();
 
-    // The Grass sheet is 1024x512, which is 32 columns by 16 rows of 32 px cells.
-    // The map only uses it for collision here, so every nonzero solid cell blocks the player.
+    // The Grass sheet is 1024x512, which is 32 columns by 16 rows of 32 px cells
+    // The map only uses it for collision here, so every nonzero solid cell blocks the player
     mGameState.map = new Map(
         LEVEL_3_MAP_COLUMNS,
         LEVEL_3_MAP_ROWS,
@@ -431,7 +431,7 @@ void Level3::initialise()
         mOrigin);
     buildPropColliders();
 
-    // Load every sheet that the level draws directly with DrawTexturePro.
+    // Load every sheet that the level draws directly with DrawTexturePro
     mGrassTexture = LoadTexture("assets/Tilesets/Washed Out Tileset/Grass.png");
     mDecalTexture = LoadTexture("assets/Tilesets/Washed Out Tileset/Grass 2 layer.png");
     mPlantTexture = LoadTexture("assets/Tilesets/Washed Out Tileset/Plants.png");
@@ -441,7 +441,7 @@ void Level3::initialise()
     mLevelTime = 0.0f;
 
     initProtagonist();
-    // Create the Grey Knight after the map exists so tile positions are valid.
+    // Create the Grey Knight after the map exists so tile positions are valid
     initBoss();
 
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
@@ -459,7 +459,7 @@ void Level3::initialise()
     mGameState.nextSceneID = NO_SCENE;
 }
 
-// Advance music, the portal animation, player movement, and footsteps.
+// Advance music, the portal animation, player movement, and footsteps
 void Level3::update(float deltaTime)
 {
     UpdateMusicStream(mGameState.bgm);
@@ -468,7 +468,7 @@ void Level3::update(float deltaTime)
     if (mGameState.player == nullptr)
         return;
 
-    // The knight blocks the protagonist unless it is defeated or teleporting.
+    // The knight blocks the protagonist unless it is defeated or teleporting
     int collisionCount = LEVEL_3_SOLID_PROP_COUNT;
     const bool bossBlocks =
         mBoss != nullptr &&
@@ -487,7 +487,7 @@ void Level3::update(float deltaTime)
         mPropColliders[LEVEL_3_SOLID_PROP_COUNT].deactivate();
     }
 
-    // The map blocks the forest edge while narrow colliders block solid prop bases and the knight.
+    // The map blocks the forest edge while narrow colliders block solid prop bases and the knight
     mGameState.player->update(
         deltaTime,
         nullptr,
@@ -523,14 +523,14 @@ void Level3::update(float deltaTime)
         mFootstepTimer = 0.0f;
     }
 
-    // Run the knight's behavior after the protagonist has moved this frame.
+    // Run the knight's behavior after the protagonist has moved this frame
     updateBoss(deltaTime);
 
     if (mBoss != nullptr && !mBossDefeated)
         mPropColliders[LEVEL_3_SOLID_PROP_COUNT].setPosition(mBoss->getColliderPosition());
 }
 
-// Draw the ground, backdrop, wall, and portal, then the protagonist and the knight sorted against the standing props.
+// Draw the ground, backdrop, wall, and portal, then the protagonist and the knight sorted against the standing props
 void Level3::render()
 {
     ClearBackground(ColorFromHex(mBGColourHexCode));
@@ -551,7 +551,7 @@ void Level3::render()
         }
     }
 
-    // Each drawing step is wrapped so the dodge shader treats the world and the protagonist differently.
+    // Each drawing step is wrapped so the dodge shader treats the world and the protagonist differently
     const float noLimit = 100000.0f;
     auto drawWorldStep = [&](float afterY, float upToY, bool groundLayers)
     {
@@ -602,7 +602,7 @@ void Level3::render()
             mDodgeShader.end();
     };
 
-    // Whichever actor stands higher on screen is drawn first, with props sliced in between.
+    // Whichever actor stands higher on screen is drawn first, with props sliced in between
     const float playerFeetY = hasPlayer
                                   ? mGameState.player->getPosition().y + PLAYER_FEET_OFFSET
                                   : noLimit;
@@ -626,7 +626,7 @@ void Level3::render()
     drawWorldStep(frontFeetY, noLimit, false);
 }
 
-// Return a unit-length copy of a vector, or the fallback when the vector is too short.
+// Return a unit-length copy of a vector, or the fallback when the vector is too short
 static Vector2 normalizeOrFallback(Vector2 vector, Vector2 fallback)
 {
     const float length = GetLength(vector);
@@ -635,14 +635,14 @@ static Vector2 normalizeOrFallback(Vector2 vector, Vector2 fallback)
     return {vector.x / length, vector.y / length};
 }
 
-// Step a simple random number generator and return a value from 0 to 1.
+// Step a simple random number generator and return a value from 0 to 1
 float Level3::nextBossRandom()
 {
     mBossRandomState = mBossRandomState * 1664525u + 1013904223u;
     return static_cast<float>((mBossRandomState >> 8) & 0xFFFFu) / 65535.0f;
 }
 
-// Load the Grey Knight sheets, health bar, and sounds, then place it north of the arena center.
+// Load the Grey Knight sheets, health bar, and sounds, then place it north of the arena center
 void Level3::initBoss()
 {
     mBossIdleTexture = LoadTexture("assets/Grey Knight Boss/Idle.png");
@@ -675,7 +675,7 @@ void Level3::initBoss()
     mBoss->setPosition(getTileCenter(6.0f, 9.0f));
     mBoss->setDirection(DOWN);
 
-    // The last collider slot mirrors the knight so the protagonist cannot walk through it.
+    // The last collider slot mirrors the knight so the protagonist cannot walk through it
     Entity &bossCollider = mPropColliders[LEVEL_3_SOLID_PROP_COUNT];
     bossCollider.setEntityType(BLOCK);
     bossCollider.setColliderDimensions(mBoss->getColliderDimensions());
@@ -705,7 +705,7 @@ void Level3::initBoss()
         nextBossRandom() * (BOSS_TELEPORT_MAX_INTERVAL - BOSS_TELEPORT_MIN_INTERVAL);
 }
 
-// Switch behavior states and restart the animation whenever the state really changes.
+// Switch behavior states and restart the animation whenever the state really changes
 void Level3::setBossState(BossState state)
 {
     if (mBossState == state)
@@ -716,21 +716,21 @@ void Level3::setBossState(BossState state)
     mBossAnimationTime = 0.0f;
 }
 
-// Stop all knight movement.
+// Stop all knight movement
 void Level3::stopBoss()
 {
     mBoss->setMovement({0.0f, 0.0f});
     mBoss->setVelocity({0.0f, 0.0f});
 }
 
-// Set the knight's walking direction and speed for this frame.
+// Set the knight's walking direction and speed for this frame
 void Level3::moveBoss(Vector2 direction, int speed)
 {
     mBoss->setSpeed(speed);
     mBoss->setMovement(direction);
 }
 
-// Check whether collision resolution stopped movement along an intended axis.
+// Check whether collision resolution stopped movement along an intended axis
 bool Level3::bossMovementWasBlocked() const
 {
     const Vector2 movement = mBoss->getMovement();
@@ -743,7 +743,7 @@ bool Level3::bossMovementWasBlocked() const
             fabs(velocity.y) <= movementThreshold);
 }
 
-// Face the protagonist and start the sword swing, which has a visible wind-up before it can hit.
+// Face the protagonist and start the sword swing, which has a visible wind-up before it can hit
 void Level3::beginBossAttack(Vector2 directionToPlayer)
 {
     stopBoss();
@@ -753,14 +753,14 @@ void Level3::beginBossAttack(Vector2 directionToPlayer)
     PlaySound(mBossAttackSound);
 }
 
-// Run directly away from the protagonist until there is enough space again.
+// Run directly away from the protagonist until there is enough space again
 void Level3::beginBossRetreat()
 {
     mBossStateTimer = BOSS_RETREAT_MAX_TIME;
     setBossState(BOSS_RETREAT);
 }
 
-// Start fading out. The knight cannot be hit while it teleports.
+// Start fading out. The knight cannot be hit while it teleports
 void Level3::startBossTeleport()
 {
     stopBoss();
@@ -770,8 +770,8 @@ void Level3::startBossTeleport()
     PlaySound(mBossTeleportSound);
 }
 
-// The knight is fully faded out, so move it and start fading back in.
-// The destination is chosen now so it uses the protagonist's latest position.
+// The knight is fully faded out, so move it and start fading back in
+// The destination is chosen now so it uses the protagonist's latest position
 void Level3::finishBossTeleportOut()
 {
     const Vector2 destination = chooseBossTeleportDestination(mBossAmbush);
@@ -785,7 +785,7 @@ void Level3::finishBossTeleportOut()
     setBossState(BOSS_TELEPORT_IN);
 }
 
-// Test whether the knight's collider would sit on open courtyard ground at a position.
+// Test whether the knight's collider would sit on open courtyard ground at a position
 bool Level3::isBossPositionClear(Vector2 bossPosition) const
 {
     const float mapLeft = mGameState.map->getLeftBoundary();
@@ -796,7 +796,7 @@ bool Level3::isBossPositionClear(Vector2 bossPosition) const
     const float centerX = bossPosition.x;
     const float centerY = bossPosition.y + BOSS_COLLIDER_OFFSET_Y;
 
-    // The collider must stay inside the walkable courtyard.
+    // The collider must stay inside the walkable courtyard
     const float minX = mapLeft + WALK_FIRST_COLUMN * LEVEL_3_TILE_SIZE + halfWidth + 8.0f;
     const float maxX = mapLeft + (WALK_LAST_COLUMN + 1) * LEVEL_3_TILE_SIZE - halfWidth - 8.0f;
     const float minY = mapTop + WALK_FIRST_ROW * LEVEL_3_TILE_SIZE + halfHeight + 8.0f;
@@ -804,7 +804,7 @@ bool Level3::isBossPositionClear(Vector2 bossPosition) const
     if (centerX < minX || centerX > maxX || centerY < minY || centerY > maxY)
         return false;
 
-    // The collider must also stay clear of every solid prop base.
+    // The collider must also stay clear of every solid prop base
     for (int i = 0; i < LEVEL_3_SOLID_PROP_COUNT; i++)
     {
         const Rectangle bounds = mSolidPropBounds[i];
@@ -817,9 +817,9 @@ bool Level3::isBossPositionClear(Vector2 bossPosition) const
     return true;
 }
 
-// Pick where the knight reappears.
+// Pick where the knight reappears
 // An ambush lands right behind the protagonist. If that is blocked, or it is a normal teleport,
-// the knight lands on one of several fixed spots that are far from the protagonist.
+// the knight tries fixed spots and prefers those far from the protagonist
 Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
 {
     const Vector2 playerCenter = mGameState.player->getColliderPosition();
@@ -843,7 +843,7 @@ Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
             break;
         }
 
-        // Try directly behind first, then to either side of the protagonist.
+        // Try directly behind first, then to either side of the protagonist
         const Vector2 candidates[3] = {
             {-forward.x, -forward.y},
             {-forward.y, forward.x},
@@ -859,7 +859,7 @@ Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
         ambush = false;
     }
 
-    // Fixed teleport spots written as (row, column) tile positions inside the courtyard.
+    // Fixed teleport spots written as (row, column) tile positions inside the courtyard
     const float spots[10][2] = {
         {5.5f, 2.5f}, {5.5f, 16.5f}, {7.5f, 5.5f}, {7.5f, 13.5f}, {9.5f, 3.0f}, {9.5f, 15.5f}, {11.0f, 6.0f}, {11.0f, 13.0f}, {7.5f, 9.5f}, {5.5f, 9.5f}};
     const int startIndex = static_cast<int>(nextBossRandom() * 9.99f);
@@ -884,7 +884,7 @@ Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
     return fallback;
 }
 
-// Check whether the protagonist is inside the sword's reach and in front of the knight.
+// Check whether the protagonist is inside the sword's reach and in front of the knight
 bool Level3::bossAttackHitsPlayer() const
 {
     const Vector2 bossPosition = mBoss->getPosition();
@@ -898,21 +898,21 @@ bool Level3::bossAttackHitsPlayer() const
     if (distance < 0.001f)
         return true;
 
-    // The protagonist must be within about 70 degrees of the direction the knight is facing.
+    // The protagonist must be within about 70 degrees of the direction the knight is facing
     const float facing = (toPlayer.x * mBossFacing.x + toPlayer.y * mBossFacing.y) / distance;
     return facing >= 0.35f;
 }
 
-// Pick the facing row for the current direction.
+// Pick the facing row for the current direction
 // The sheets run clockwise on screen: 0 east, 1 south-east, 2 south, 3 south-west,
-// 4 west, 5 north-west, 6 north, 7 north-east.
+// 4 west, 5 north-west, 6 north, 7 north-east
 int Level3::getBossDirectionRow() const
 {
     const float x = mBossFacing.x;
     const float y = mBossFacing.y;
     const float absoluteX = fabs(x);
     const float absoluteY = fabs(y);
-    // This is the tangent of 22.5 degrees, which splits the circle into eight equal wedges.
+    // This is the tangent of 22.5 degrees, which splits the circle into eight equal wedges
     const float wedge = 0.4142f;
 
     if (absoluteY <= absoluteX * wedge)
@@ -924,8 +924,8 @@ int Level3::getBossDirectionRow() const
     return y >= 0.0f ? 3 : 5;
 }
 
-// Choose the sprite sheet for the current state.
-// The knight stands still while it fades in and out, so teleporting uses the idle sheet.
+// Choose the sprite sheet for the current state
+// The knight stands still while it fades in and out, so teleporting uses the idle sheet
 const Texture2D &Level3::getBossTexture() const
 {
     switch (mBossState)
@@ -949,7 +949,7 @@ const Texture2D &Level3::getBossTexture() const
     }
 }
 
-// Choose the animation speed for the current state.
+// Choose the animation speed for the current state
 float Level3::getBossAnimationFps() const
 {
     switch (mBossState)
@@ -970,7 +970,7 @@ float Level3::getBossAnimationFps() const
     }
 }
 
-// Advance frames and report when a non-looping sprite sheet has finished.
+// Advance frames and report when a non-looping sprite sheet has finished
 bool Level3::updateBossAnimation(
     float deltaTime,
     float framesPerSecond,
@@ -995,8 +995,8 @@ bool Level3::updateBossAnimation(
     return false;
 }
 
-// Apply the protagonist's sword to the knight.
-// A hit staggers the knight briefly, then it runs away. A short stagger immunity stops it from being stun-locked.
+// Apply the protagonist's sword to the knight
+// A hit staggers the knight briefly, then it runs away. A short stagger immunity stops it from being stun-locked
 void Level3::applyPlayerHitsToBoss()
 {
     if (!mGameState.player->isAttackHitActive())
@@ -1007,7 +1007,7 @@ void Level3::applyPlayerHitsToBoss()
     if (mBossPlayerHitApplied)
         return;
 
-    // The knight cannot be hit while it is faded out or fading back in.
+    // The knight cannot be hit while it is faded out or fading back in
     if (mBossState == BOSS_TELEPORT_OUT || mBossState == BOSS_TELEPORT_IN)
         return;
 
@@ -1051,8 +1051,8 @@ void Level3::applyPlayerHitsToBoss()
     }
 }
 
-// Handle the states where the knight walks, runs, or idles.
-// It keeps a comfortable distance, backs away if the protagonist drifts close, and engages when they come near.
+// Handle the states where the knight walks, runs, or idles
+// It keeps a comfortable distance, backs away if the protagonist drifts close, and engages when they come near
 void Level3::updateBossMovementStates(
     float deltaTime,
     Vector2 directionToPlayer,
@@ -1062,7 +1062,7 @@ void Level3::updateBossMovementStates(
     {
         mBossStateTimer -= deltaTime;
 
-        // Run directly away from the protagonist until there is enough space again.
+        // Run directly away from the protagonist until there is enough space again
         const Vector2 direction = {-directionToPlayer.x, -directionToPlayer.y};
         mBossFacing = direction;
         moveBoss(direction, BOSS_RETREAT_SPEED);
@@ -1087,7 +1087,7 @@ void Level3::updateBossMovementStates(
         }
         else if (mBossStateTimer <= 0.0f)
         {
-            // The retreat timed out while the protagonist is still close.
+            // The retreat timed out while the protagonist is still close
             if (mBossAttackCooldown <= 0.0f)
                 beginBossAttack(directionToPlayer);
             else
@@ -1096,12 +1096,12 @@ void Level3::updateBossMovementStates(
         return;
     }
 
-    // The knight always watches the protagonist while idling, walking, or running to them.
+    // The knight always watches the protagonist while idling, walking, or running to them
     mBossFacing = directionToPlayer;
 
     if (distanceToPlayer <= BOSS_ENGAGE_DISTANCE)
     {
-        // The protagonist came too close, so the knight either strikes or runs away.
+        // The protagonist came too close, so the knight either strikes or runs away
         if (mBossAttackCooldown <= 0.0f && nextBossRandom() < 0.55f)
             beginBossAttack(directionToPlayer);
         else
@@ -1111,20 +1111,20 @@ void Level3::updateBossMovementStates(
 
     if (distanceToPlayer > BOSS_PREFERRED_MAX_DISTANCE)
     {
-        // Too far away, so walk closer, or run if the protagonist is very far.
+        // Too far away, so walk closer, or run if the protagonist is very far
         const bool tooFar = distanceToPlayer > BOSS_RUN_DISTANCE;
         setBossState(tooFar ? BOSS_RUN : BOSS_WALK);
         moveBoss(directionToPlayer, tooFar ? BOSS_RUN_SPEED : BOSS_WALK_SPEED);
     }
     else if (distanceToPlayer < BOSS_PREFERRED_MIN_DISTANCE)
     {
-        // A little too close, so back away slowly while still facing the protagonist.
+        // A little too close, so back away slowly while still facing the protagonist
         setBossState(BOSS_WALK);
         moveBoss({-directionToPlayer.x, -directionToPlayer.y}, BOSS_BACKPEDAL_SPEED);
     }
     else
     {
-        // At a comfortable distance, so stand idle.
+        // At a comfortable distance, so stand idle
         setBossState(BOSS_IDLE);
         stopBoss();
     }
@@ -1141,7 +1141,7 @@ void Level3::updateBossMovementStates(
         startBossTeleport();
 }
 
-// Advance the knight's behavior one frame.
+// Advance the knight's behavior one frame
 void Level3::updateBoss(float deltaTime)
 {
     if (mBoss == nullptr || mGameState.player == nullptr)
@@ -1153,7 +1153,7 @@ void Level3::updateBoss(float deltaTime)
             updateBossAnimation(deltaTime, BOSS_DEATH_FPS, BOSS_SHEET_COLUMNS, false))
         {
             mBossDeathAnimationComplete = true;
-            // Level 3 is the last arena, so the finished death leads to the win screen.
+            // Level 3 is the last arena, so the finished death leads to the win screen
             mGameState.nextSceneID = WIN_SCREEN;
         }
         return;
@@ -1176,7 +1176,7 @@ void Level3::updateBoss(float deltaTime)
     const float distanceToPlayer = GetLength(toPlayer);
     const Vector2 directionToPlayer = normalizeOrFallback(toPlayer, mBossFacing);
 
-    // The teleport countdown only runs while the knight is free to act.
+    // The teleport countdown only runs while the knight is free to act
     const bool canTeleport =
         mBossState == BOSS_IDLE ||
         mBossState == BOSS_WALK ||
@@ -1200,7 +1200,7 @@ void Level3::updateBoss(float deltaTime)
         const bool attackFinished = updateBossAnimation(
             deltaTime, BOSS_ATTACK_FPS, BOSS_SHEET_COLUMNS, false);
 
-        // The strike lands on one frame of the swing, after the visible wind-up.
+        // The strike lands on one frame of the swing, after the visible wind-up
         if (!mBossAttackHitApplied && mBossAnimationFrame >= BOSS_ATTACK_HIT_FRAME)
         {
             mBossAttackHitApplied = true;
@@ -1212,7 +1212,7 @@ void Level3::updateBoss(float deltaTime)
         if (attackFinished)
         {
             mBossAttackCooldown = BOSS_ATTACK_COOLDOWN;
-            // After a strike the knight usually runs away to reset the distance.
+            // After a strike the knight usually runs away to reset the distance
             if (nextBossRandom() < 0.7f)
                 beginBossRetreat();
             else
@@ -1241,7 +1241,7 @@ void Level3::updateBoss(float deltaTime)
             mBossTeleportTimer =
                 BOSS_TELEPORT_MIN_INTERVAL +
                 nextBossRandom() * (BOSS_TELEPORT_MAX_INTERVAL - BOSS_TELEPORT_MIN_INTERVAL);
-            // An ambush follows the teleport with an immediate swing that can be dodged during its wind-up.
+            // An ambush follows the teleport with an immediate swing that can be dodged during its wind-up
             if (mBossAmbush)
             {
                 mBossAmbush = false;
@@ -1259,13 +1259,13 @@ void Level3::updateBoss(float deltaTime)
 
     updateBossMovementStates(deltaTime, directionToPlayer, distanceToPlayer);
 
-    // Teleporting or attacking inside the movement helper changes the state, so only animate real movement states.
+    // Teleporting or attacking inside the movement helper changes the state, so only animate real movement states
     if (mBossState == BOSS_IDLE || mBossState == BOSS_WALK ||
         mBossState == BOSS_RUN || mBossState == BOSS_RETREAT)
     {
         updateBossAnimation(deltaTime, getBossAnimationFps(), BOSS_SHEET_COLUMNS, true);
 
-        // Footsteps play while the knight is really moving.
+        // Footsteps play while the knight is really moving
         if (GetLength(mBoss->getVelocity()) > 1.0f)
         {
             mBossFootstepTimer -= deltaTime;
@@ -1283,7 +1283,7 @@ void Level3::updateBoss(float deltaTime)
     }
 }
 
-// Draw the knight's current frame. It fades while teleporting.
+// Draw the knight's current frame. It fades while teleporting
 void Level3::renderBoss()
 {
     if (mBoss == nullptr)
@@ -1293,7 +1293,7 @@ void Level3::renderBoss()
     if (texture.id == 0)
         return;
 
-    // Frames are stored row by row, with one facing direction per row.
+    // Frames are stored row by row, with one facing direction per row
     int frameIndex = getBossDirectionRow() * BOSS_SHEET_COLUMNS + mBossAnimationFrame;
     const int frameCount = BOSS_SHEET_ROWS * BOSS_SHEET_COLUMNS;
     if (frameIndex >= frameCount)
@@ -1308,7 +1308,7 @@ void Level3::renderBoss()
         BOSS_DRAW_SIZE,
         BOSS_DRAW_SIZE};
 
-    // The knight fades out and back in with a cool blue tint while teleporting.
+    // The knight fades out and back in with a cool blue tint while teleporting
     Color tint = WHITE;
     if (mBossState == BOSS_TELEPORT_OUT || mBossState == BOSS_TELEPORT_IN)
     {
@@ -1334,8 +1334,8 @@ void Level3::renderBoss()
         tint);
 }
 
-// Draw the knight's health bar from Boss 3.png at the bottom center of the screen.
-// The 128x64 sheet holds the skull frame in y 0 to 35 and a loose fill strip at x 32 to 98, y 42 to 51.
+// Draw the knight's health bar from Boss 3.png at the bottom center of the screen
+// The 128x64 sheet holds the skull frame in y 0 to 35 and a loose fill strip at x 32 to 98, y 42 to 51
 void Level3::renderBossHealthBar()
 {
     if (mBossDefeated || mBossHealthBar.id == 0)
@@ -1348,22 +1348,22 @@ void Level3::renderBossHealthBar()
     const float screenX = mOrigin.x - displayWidth / 2.0f;
     const float screenY = 2.0f * mOrigin.y - displayHeight - 18.0f;
 
-    // The strip is 10 px tall, exactly as tall as the open space between the frame's top and bottom bars.
-    // Its usable width stops at x 93 so it ends where the right-hand skulls begin.
+    // The strip is 10 px tall, exactly as tall as the open space between the frame's top and bottom bars
+    // Its usable width stops at x 93 so it ends where the right-hand skulls begin
     const float fillSourceX = 32.0f;
     const float fillSourceY = 42.0f;
     const float fillFullWidth = 62.0f;
     const float fillHeight = 10.0f;
     const float fillDestinationOffsetY = 14.0f;
 
-    // Clamp the ratio so the fill never draws past the frame.
+    // Clamp the ratio so the fill never draws past the frame
     float healthRatio = mBossHealth / BOSS_MAX_HEALTH;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
-    // Draw the fill first, cropped from the left, so the skulls and bars sit on top of its edges.
+    // Draw the fill first, cropped from the left, so the skulls and bars sit on top of its edges
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {
@@ -1405,8 +1405,8 @@ void Level3::renderBossHealthBar()
         WHITE);
 }
 
-// Draw the protagonist health bar in screen space.
-// The Protag.png sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120.
+// Draw the protagonist health bar in screen space
+// The Protag.png sheet holds the frame in x 0 to 49 and a loose red fill capsule at x 50 to 60, y 70 to 120
 void Level3::renderHUD()
 {
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
@@ -1420,7 +1420,7 @@ void Level3::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
-    // Clamp the ratio so a negative or overflowing health value cannot draw outside the tube.
+    // Clamp the ratio so a negative or overflowing health value cannot draw outside the tube
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -1430,7 +1430,7 @@ void Level3::renderHUD()
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
-    // Draw the fill first, cropped from its top, so the frame sits on top of it.
+    // Draw the fill first, cropped from its top, so the frame sits on top of it
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -1472,11 +1472,11 @@ void Level3::renderHUD()
         0.0f,
         WHITE);
 
-    // Draw the knight's health bar at the bottom of the screen.
+    // Draw the knight's health bar at the bottom of the screen
     renderBossHealthBar();
 }
 
-// Release textures, sounds, player, map, and music owned by this scene.
+// Release textures, sounds, player, map, and music owned by this scene
 void Level3::shutdown()
 {
     mDodgeShader.unload();
@@ -1487,7 +1487,7 @@ void Level3::shutdown()
     delete mGameState.map;
     mGameState.map = nullptr;
 
-    // Release the knight and everything it owns.
+    // Release the knight and everything it owns
     delete mBoss;
     mBoss = nullptr;
     UnloadTexture(mBossIdleTexture);
@@ -1513,7 +1513,7 @@ void Level3::shutdown()
     UnloadSound(mBossLoseHealthSound);
     mBossLoseHealthSound = {};
 
-    // Forget the decorations so shutdown stays safe to call twice.
+    // Forget the decorations so shutdown stays safe to call twice
     mProps.clear();
 
     UnloadTexture(mGrassTexture);

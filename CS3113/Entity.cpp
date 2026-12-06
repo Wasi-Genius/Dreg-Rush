@@ -139,7 +139,7 @@ bool Entity::startDodge(Vector2 inputDirection)
     if (mIsDodging || mDodgeCooldownTimer > 0.0f)
         return false;
 
-    // A dodge can interrupt an attack so combat stays responsive, but once the dodge begins it cannot be canceled until completion
+    // A dodge interrupts attacks and cannot be canceled before it ends
     mIsAttacking = false;
     mAttackFrameIndex = 0;
     mAttackAnimationTime = 0.0f;
@@ -215,7 +215,7 @@ bool Entity::takeDamage(float amount)
     if (mHealth > mMaxHealth)
         mHealth = mMaxHealth;
 
-    // Signal Level1 to play the lose-health sound
+    // Let the active scene play the protagonist's damage sound
     mLoseHealthSoundPending = true;
 
     // Return true so caller knows protagonist has died
@@ -415,7 +415,7 @@ void Entity::checkCollisionX(Map *map)
 // Check whether two active entities overlap
 bool Entity::isColliding(Entity *other) const
 {
-    if (!other->isActive() || other == this)
+    if (other == nullptr || !other->isActive() || other == this)
         return false;
 
     const Vector2 position = getColliderPosition();

@@ -2,7 +2,6 @@
 #define CS3113_H
 
 #include "raylib.h"
-#include "rlgl.h"
 #include "raymath.h"
 #include <iostream>
 #include <math.h>

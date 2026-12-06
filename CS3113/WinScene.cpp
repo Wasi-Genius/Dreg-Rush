@@ -10,13 +10,17 @@ WinScene::~WinScene()
 
 void WinScene::initialise()
 {
-    // Play the victory sound when the scene opens
-    mVictorySound = LoadSound("assets/Music/Victory Music.mp3");
-    PlaySound(mVictorySound);
+    // Start the victory music
+    mGameState.bgm = LoadMusicStream("assets/Music/Victory Music.mp3");
+    SetMusicVolume(mGameState.bgm, 0.5f);
+    PlayMusicStream(mGameState.bgm);
     mGameState.nextSceneID = NO_SCENE;
 }
 
-void WinScene::update(float) {}
+void WinScene::update(float)
+{
+    UpdateMusicStream(mGameState.bgm);
+}
 
 void WinScene::render()
 {
@@ -33,8 +37,8 @@ void WinScene::render()
 
 void WinScene::shutdown()
 {
-    // Release the victory sound
-    UnloadSound(mVictorySound);
-    mVictorySound = {};
+    // Release the victory music
+    UnloadMusicStream(mGameState.bgm);
+    mGameState.bgm = {};
     mGameState.nextSceneID = NO_SCENE;
 }

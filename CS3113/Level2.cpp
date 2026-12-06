@@ -1,6 +1,5 @@
 #include "Level2.h"
 
-// Use sinf to move the water ripples
 #include <math.h>
 
 // Create the scene with default world coordinates and background color
