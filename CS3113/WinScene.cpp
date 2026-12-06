@@ -11,7 +11,7 @@ WinScene::~WinScene()
 void WinScene::initialise()
 {
     // Play the victory sound when the scene opens
-    mVictorySound = LoadSound("assets/Misc. Sound/Victory Sound.mp3");
+    mVictorySound = LoadSound("assets/Music/Victory Music.mp3");
     PlaySound(mVictorySound);
     mGameState.nextSceneID = NO_SCENE;
 }

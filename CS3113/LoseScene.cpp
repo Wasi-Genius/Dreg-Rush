@@ -11,7 +11,7 @@ LoseScene::~LoseScene()
 void LoseScene::initialise()
 {
     // Play the lose sound when the scene opens
-    mLoseSound = LoadSound("assets/Misc. Sound/Lose Sound.mp3");
+    mLoseSound = LoadSound("assets/Music/Lose Music.mp3");
     PlaySound(mLoseSound);
     mGameState.nextSceneID = NO_SCENE;
 }
