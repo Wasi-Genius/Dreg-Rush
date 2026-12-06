@@ -553,7 +553,7 @@ void Entity::update(
     }
     else if (mIsAttacking)
     {
-        // Commit briefly to the sword slash so attacks feel punchy
+        // Commit briefly to the sword slash
         mVelocity = {0.0f, 0.0f};
     }
     else
@@ -564,6 +564,7 @@ void Entity::update(
     }
 
     // Resolve Y then X independently so the protagonist slides smoothly along walls
+    
     mPosition.y += mVelocity.y * deltaTime;
     checkCollisionY(collidableEntities, collisionCheckCount);
     checkCollisionY(additionalCollidableEntity);

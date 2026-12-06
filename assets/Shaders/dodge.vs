@@ -5,6 +5,7 @@ in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec4 vertexColor;
 
+//mvp: Model View Projection 
 uniform mat4 mvp;
 
 // Outputs passed to the fragment shader and interpolated across every pixel
@@ -14,7 +15,7 @@ out vec2 fragPosition;
 
 void main()
 {
-    // Forward UV texture coordinates and vertex tint straight to the fragment shader
+    // Forward texture coordinates and vertex tint straight to the fragment shader
     fragTexCoord = vertexTexCoord;
     fragColor    = vertexColor;
 

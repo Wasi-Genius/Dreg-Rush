@@ -190,8 +190,11 @@ void processInput()
         else if (IsKeyPressed(KEY_J))
             player->startAttack();
     }
+
+    // Press enter leaving the menu
     else if (IsKeyPressed(KEY_ENTER))
     {
+        // Pick the last played level if on the lose screen, or level 1 otherwise
         const SceneID restartLevel =
             gCurrentScene == gLevels[LOSE_SCREEN] ? gLastPlayedLevel : LEVEL_1;
         gCurrentScene->requestSceneChange(restartLevel);

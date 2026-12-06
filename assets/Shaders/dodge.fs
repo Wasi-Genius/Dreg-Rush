@@ -98,7 +98,7 @@ void main()
         return;
     }
 
-    // Arena world pass keeps its original colors and adds only the expanding teal pulse
+    // Arena world pass keeps its original colors and adds only the expanding cyan pulse
     float distToOrigin = distance(dodgeOrigin, fragPosition);
     vec3 worldColor = texel.rgb;
 
