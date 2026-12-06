@@ -65,7 +65,6 @@ void switchToScene(Scene *scene)
 {
     if (scene == nullptr)
     {
-        LOG("Cannot switch to a scene that has not been created.");
         gAppStatus = TERMINATED;
         return;
     }
@@ -73,6 +72,7 @@ void switchToScene(Scene *scene)
     if (gCurrentScene != nullptr)
         gCurrentScene->shutdown();
 
+    // Remember the latest arena so the lose screen can restart from there
     for (const std::pair<const SceneID, Scene *> &entry : gLevels)
     {
         if (entry.second == scene &&
@@ -137,6 +137,7 @@ void processInput()
                 ResumeMusicStream(activeMusic);
         }
 
+        // Reset elapsed time so paused time is not simulated after resuming
         gPreviousTicks = static_cast<float>(GetTime());
         gTimeAccumulator = 0.0f;
         return;
@@ -233,6 +234,7 @@ void render()
     BeginMode2D(gCamera);
     gCurrentScene->render();
     EndMode2D();
+    // Draw the HUD outside camera space so it stays fixed on screen
     gCurrentScene->renderHUD();
     if (gIsPaused)
     {
@@ -251,6 +253,7 @@ void shutdown()
     gLevels.clear();
     gCurrentScene = nullptr;
 
+    // Close shared devices after every scene has released its own resources
     CloseAudioDevice();
     CloseWindow();
 }

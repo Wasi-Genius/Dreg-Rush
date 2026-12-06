@@ -760,6 +760,7 @@ void Level3::startBossTeleport()
 {
     stopBoss();
     mBossStateTimer = BOSS_TELEPORT_FADE_TIME;
+    // Chances for an ambush behind the player
     mBossAmbush = nextBossRandom() < BOSS_AMBUSH_CHANCE;
     setBossState(BOSS_TELEPORT_OUT);
     PlaySound(mBossTeleportSound);
@@ -813,14 +814,16 @@ bool Level3::isBossPositionClear(Vector2 bossPosition) const
 }
 
 // Pick where the knight reappears
-// An ambush lands right behind the protagonist. If that is blocked, or it is a normal teleport,
-// the knight tries fixed spots and prefers those far from the protagonist
+// An ambush lands right behind the protagonist
+// If that is blocked, or it is a normal teleport, the knight tries fixed spots and prefers those far from the protagonist
 Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
 {
+    // Get the player's current center position as the reference point
     const Vector2 playerCenter = mGameState.player->getColliderPosition();
 
     if (ambush)
     {
+        // Convert the player's facing direction into a movement vector
         Vector2 forward = {0.0f, -1.0f};
         switch (mGameState.player->getDirection())
         {
@@ -845,25 +848,37 @@ Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
             {forward.y, -forward.x}};
         for (const Vector2 &direction : candidates)
         {
+            // Offset from the player and adjust Y so the boss's sprite lines up with its hitbox
             const Vector2 position = {
                 playerCenter.x + direction.x * BOSS_AMBUSH_DISTANCE,
                 playerCenter.y + direction.y * BOSS_AMBUSH_DISTANCE - BOSS_COLLIDER_OFFSET_Y};
+
+            // Use the first open ambush spot found
             if (isBossPositionClear(position))
                 return position;
         }
+        // Mark ambush as false so callers know it fell back to a regular teleport
         ambush = false;
     }
 
     // Fixed teleport spots written as (row, column) tile positions inside the courtyard
     const float spots[10][2] = {
         {5.5f, 2.5f}, {5.5f, 16.5f}, {7.5f, 5.5f}, {7.5f, 13.5f}, {9.5f, 3.0f}, {9.5f, 15.5f}, {11.0f, 6.0f}, {11.0f, 13.0f}, {7.5f, 9.5f}, {5.5f, 9.5f}};
+
+    // Picks a random starting index from 0 to 9 so the boss does not check the 10 fixed teleport spots in the exact same order every tim
     const int startIndex = static_cast<int>(nextBossRandom() * 9.99f);
+
+    // Save the first valid spot in case every spot is too close to the player
     Vector2 fallback = mBoss->getPosition();
     bool haveFallback = false;
+
     for (int i = 0; i < 10; i++)
     {
+        // Wrap around the array cleanly from startIndex
         const int index = (startIndex + i) % 10;
         const Vector2 position = getTileCenter(spots[index][0], spots[index][1]);
+
+        // Skip spots blocked by walls or obstacles
         if (!isBossPositionClear(position))
             continue;
 
@@ -872,10 +887,14 @@ Vector2 Level3::chooseBossTeleportDestination(bool &ambush)
             fallback = position;
             haveFallback = true;
         }
+
+        // Prefer a clear spot that keeps a safe distance from the player
         if (Vector2Distance(position, mGameState.player->getPosition()) >=
             BOSS_TELEPORT_MIN_PLAYER_DISTANCE)
             return position;
     }
+
+    // If no spot was far enough away, use the first clear spot found (or stay put)
     return fallback;
 }
 
@@ -1146,6 +1165,7 @@ void Level3::updateBoss(float deltaTime)
             updateBossAnimation(deltaTime, BOSS_DEATH_FPS, BOSS_SHEET_COLUMNS, false))
         {
             mBossDeathAnimationComplete = true;
+
             // Level 3 is the last arena, so the finished death leads to the win screen
             mGameState.nextSceneID = WIN_SCREEN;
         }
@@ -1166,6 +1186,7 @@ void Level3::updateBoss(float deltaTime)
     const Vector2 toPlayer = {
         playerPosition.x - bossPosition.x,
         playerPosition.y - bossPosition.y};
+
     const float distanceToPlayer = GetLength(toPlayer);
     const Vector2 directionToPlayer = normalizeOrFallback(toPlayer, mBossFacing);
 
@@ -1175,6 +1196,7 @@ void Level3::updateBoss(float deltaTime)
         mBossState == BOSS_WALK ||
         mBossState == BOSS_RUN ||
         mBossState == BOSS_RETREAT;
+
     if (canTeleport)
     {
         mBossTeleportTimer -= deltaTime;
@@ -1205,6 +1227,7 @@ void Level3::updateBoss(float deltaTime)
         if (attackFinished)
         {
             mBossAttackCooldown = BOSS_ATTACK_COOLDOWN;
+
             // After a strike the knight usually runs away to reset the distance
             if (nextBossRandom() < 0.7f)
                 beginBossRetreat();
@@ -1213,11 +1236,13 @@ void Level3::updateBoss(float deltaTime)
         }
         return;
     }
+
     case BOSS_HURT:
         stopBoss();
         if (updateBossAnimation(deltaTime, BOSS_HURT_FPS, BOSS_SHEET_COLUMNS, false))
             beginBossRetreat();
         return;
+
     case BOSS_TELEPORT_OUT:
         stopBoss();
         mBossStateTimer -= deltaTime;
@@ -1225,6 +1250,7 @@ void Level3::updateBoss(float deltaTime)
             finishBossTeleportOut();
         updateBossAnimation(deltaTime, BOSS_IDLE_FPS, BOSS_SHEET_COLUMNS, true);
         return;
+
     case BOSS_TELEPORT_IN:
         stopBoss();
         mBossStateTimer -= deltaTime;
@@ -1234,6 +1260,7 @@ void Level3::updateBoss(float deltaTime)
             mBossTeleportTimer =
                 BOSS_TELEPORT_MIN_INTERVAL +
                 nextBossRandom() * (BOSS_TELEPORT_MAX_INTERVAL - BOSS_TELEPORT_MIN_INTERVAL);
+
             // An ambush follows the teleport with an immediate swing that can be dodged during its wind-up
             if (mBossAmbush)
             {

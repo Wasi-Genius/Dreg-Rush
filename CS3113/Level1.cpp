@@ -7,6 +7,7 @@ Level1::Level1(Vector2 origin, const char *bgColourHexCode)
 
 static int getFrameCount(const Texture2D &texture)
 {
+    // Each boss animation frame is square, so the sheet width gives the frame count
     if (texture.height <= 0 || texture.width <= 0)
         return 0;
     return texture.width / texture.height;
@@ -23,6 +24,7 @@ void Level1::setTile(
     int column,
     unsigned int tileID)
 {
+    // Reject invalid coordinates before converting the tile position to a flat array index
     if (row < 0 || row >= LEVEL_1_MAP_ROWS ||
         column < 0 || column >= LEVEL_1_MAP_COLUMNS)
     {
@@ -34,6 +36,7 @@ void Level1::setTile(
 
 Vector2 Level1::getTileCenter(float row, float column) const
 {
+    // Convert tile coordinates, including fractional ones, into world-space positions
     return {
         mGameState.map->getLeftBoundary() + (column + 0.5f) * LEVEL_1_TILE_SIZE,
         mGameState.map->getTopBoundary() + (row + 0.5f) * LEVEL_1_TILE_SIZE};
@@ -48,6 +51,7 @@ void Level1::buildGrassData()
     const int grassChoiceCount =
         static_cast<int>(sizeof(grassChoices) / sizeof(grassChoices[0]));
 
+    // Repeat the selected atlas pattern across the whole grass layer
     for (int row = 0; row < LEVEL_1_MAP_ROWS; row++)
     {
         for (int column = 0; column < LEVEL_1_MAP_COLUMNS; column++)
@@ -70,6 +74,7 @@ void Level1::buildGrassData()
 // Uses "TX Tileset Stone Ground.png" (256x256 px, 32x32 px per tile -> 8 columns x 8 rows)
 void Level1::buildFloorData()
 {
+    // Empty cells stay transparent so the grass layer remains visible outside the arena floor
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mFloorData[i] = 0;
 
@@ -92,6 +97,7 @@ void Level1::buildDaisData()
     const int leftColumn = 6;
     const int rightColumn = 12;
 
+    // Choose a matching atlas tile for each corner, edge, and interior cell
     for (int row = topRow; row <= bottomRow; row++)
     {
         for (int column = leftColumn; column <= rightColumn; column++)
@@ -126,6 +132,7 @@ void Level1::buildWallData()
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mWallData[i] = 0;
 
+    // Build the north wall with its repeated tile pattern
     setTile(mWallData, 1, 1, 21);
     setTile(mWallData, 2, 1, 37);
     setTile(mWallData, 1, 17, 25);
@@ -155,12 +162,14 @@ void Level1::buildWallData()
         }
     }
 
+    // Build the vertical side walls
     for (int row = 3; row <= 10; row++)
     {
         setTile(mWallData, row, 1, 53);
         setTile(mWallData, row, 17, 57);
     }
 
+    // Leave the center cells open to form the south entrance
     setTile(mWallData, 11, 1, 69);
     setTile(mWallData, 11, 17, 73);
     for (int column = 2; column <= 16; column++)
@@ -176,6 +185,7 @@ void Level1::buildPropsData()
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mPropsData[i] = 0;
 
+    // Place the central boss structure on the dais
     setTile(mPropsData, 5, 8, 140);
     setTile(mPropsData, 5, 9, 141);
     setTile(mPropsData, 5, 10, 142);
@@ -188,6 +198,7 @@ void Level1::buildPropsData()
     setTile(mPropsData, 7, 9, 173);
     setTile(mPropsData, 7, 10, 174);
 
+    // Add matching pillars and lantern bases along both sides of the arena
     setTile(mPropsData, 3, 3, 92);
     setTile(mPropsData, 4, 3, 108);
     setTile(mPropsData, 5, 3, 124);
@@ -219,6 +230,7 @@ void Level1::buildPlantData()
     for (int i = 0; i < LEVEL_1_MAP_CELLS; i++)
         mPlantData[i] = 0;
 
+    // Keep plants around the arena edges so the combat area stays clear
     setTile(mPlantData, 0, 0, 108);
     setTile(mPlantData, 0, 4, 100);
     setTile(mPlantData, 0, 14, 102);
@@ -284,6 +296,7 @@ void Level1::initProtagonist()
 
 void Level1::initObstacles()
 {
+    // Match invisible collision boxes to the solid bases of the arena decorations
     mObstacles[0].setPosition(getTileCenter(5.0f, 3.0f));
     mObstacles[0].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
@@ -305,12 +318,14 @@ void Level1::initObstacles()
     mObstacles[6].setPosition(getTileCenter(11.1f, 9.0f));
     mObstacles[6].setColliderDimensions({3.0f * LEVEL_1_TILE_SIZE, 36.0f});
 
+    // Reserve the last slot for the boss collider that moves during the fight
     mObstacles[7].setColliderDimensions({58.0f, 48.0f});
     mObstacles[7].deactivate();
 }
 
 void Level1::initialise()
 {
+    // Build tile data before creating maps that use those arrays
     buildGrassData();
     buildFloorData();
     buildDaisData();
@@ -318,6 +333,7 @@ void Level1::initialise()
     buildPropsData();
     buildPlantData();
 
+    // Create each visual layer separately so they can be drawn in depth order
     mGrassMap = new Map(
         LEVEL_1_MAP_COLUMNS,
         LEVEL_1_MAP_ROWS,
@@ -328,6 +344,7 @@ void Level1::initialise()
         8,
         mOrigin);
 
+    // Keep the floor map in scene state for world bounds and tile placement
     mGameState.map = new Map(
         LEVEL_1_MAP_COLUMNS,
         LEVEL_1_MAP_ROWS,
@@ -348,6 +365,7 @@ void Level1::initialise()
         8,
         mOrigin);
 
+    // Use the wall layer for solid tile checks during movement
     mWallMap = new Map(
         LEVEL_1_MAP_COLUMNS,
         LEVEL_1_MAP_ROWS,
@@ -382,6 +400,7 @@ void Level1::initialise()
     initProtagonist();
     initBoss();
 
+    // Load the sound effects, health bar, and dodge shader used by this arena
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
     mFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
@@ -400,11 +419,13 @@ void Level1::initialise()
 
 void Level1::update(float deltaTime)
 {
+    // Advance streamed music on every fixed scene update
     UpdateMusicStream(mGameState.bgm);
 
     if (mGameState.player == nullptr)
         return;
 
+    // Keep the boss collider aligned unless the boss is defeated or the player is dodging
     const bool bossCanBlockPlayer =
         mBoss != nullptr &&
         !mBossDefeated &&
@@ -422,12 +443,14 @@ void Level1::update(float deltaTime)
         mObstacles[7].deactivate();
     }
 
+    // Resolve player movement against wall tiles, props, and the active boss collider
     mGameState.player->update(
         deltaTime,
         mWallMap,
         mObstacles,
         LEVEL_1_OBSTACLE_COUNT);
 
+    // Play queued entity sounds here so the scene owns audio playback
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);
 
@@ -437,6 +460,7 @@ void Level1::update(float deltaTime)
     if (mGameState.player->consumeLoseHealthSoundPending())
         PlaySound(mLoseHealthSound);
 
+    // Time footsteps independently from animation frames
     const bool isRunning =
         !mGameState.player->isDodging() &&
         !mGameState.player->isAttacking() &&
@@ -466,6 +490,7 @@ void Level1::render()
     const bool hasPlayer = mGameState.player != nullptr;
     const int isDodging = (hasPlayer && mGameState.player->isDodging()) ? 1 : 0;
 
+    // Send dash state to the shader before drawing the arena pass
     if (mDodgeShader.isLoaded())
     {
         mDodgeShader.setInt("isDodging", isDodging);
@@ -480,6 +505,7 @@ void Level1::render()
         mDodgeShader.begin();
     }
 
+    // Draw the world from ground to foreground before rendering the player
     mGrassMap->render();
     mGameState.map->render();
     mDaisMap->render();
@@ -493,6 +519,7 @@ void Level1::render()
     {
         mDodgeShader.end();
 
+        // Draw the protagonist in its own shader pass for the dash trail
         if (hasPlayer)
         {
             mDodgeShader.setInt("isPlayer", 1);
@@ -509,9 +536,11 @@ void Level1::render()
 
 void Level1::renderHUD()
 {
+
     if (mGameState.player == nullptr || mPlayerHealthBar.id == 0)
         return;
 
+    // Setting health bar scale and locationn 
     const float displayScale = 2.0f;
     const float frameSourceWidth = 50.0f;
     const float fillSourceX = 50.0f;
@@ -520,7 +549,9 @@ void Level1::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
+    // Clamp the ratio before using it to crop the health-bar texture
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
+
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
@@ -529,6 +560,7 @@ void Level1::renderHUD()
     const float screenX = 14.0f;
     const float screenY = 14.0f;
 
+    // Crop player health bar from the top so the health fill shrinks upward from the bottom
     const float fillSourceHeight = fillFullHeight * healthRatio;
     if (fillSourceHeight > 0.0f)
     {
@@ -575,6 +607,7 @@ void Level1::renderHUD()
 
 void Level1::initBoss()
 {
+    // Load directional sheets so the boss animation can match its facing
     const char *idlePaths[4] = {
         "assets/Teal Rock Boss/Idle Sprites/Left.png",
         "assets/Teal Rock Boss/Idle Sprites/Back.png",
@@ -604,6 +637,7 @@ void Level1::initBoss()
         mBossSwipeTextures[direction] = LoadTexture(swipePaths[direction]);
     }
 
+    // Load the boss HUD and sounds after its animation sheets
     mBossHealthBar = LoadTexture("assets/Health Bars/Boss 1.png");
     mBossAttackSound = LoadSound("assets/Audio/Boss 1 Attack.wav");
     mBossFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
@@ -615,6 +649,7 @@ void Level1::initBoss()
     mBoss->setPosition(getTileCenter(5.0f, 9.0f));
     mBoss->setDirection(DOWN);
 
+    // Reset combat timers and hit flags whenever the scene is initialized
     mBossHealth = BOSS_MAX_HEALTH;
     mBossAttackTimer = 0.0f;
     mBossAttackCooldown = 0.0f;
@@ -632,8 +667,10 @@ void Level1::updateBoss(float deltaTime)
     if (mBoss == nullptr || mBossDefeated)
         return;
 
+    // Let each active slash damage the boss once, then wait for the next slash window
     if (!mGameState.player->isAttackHitActive())
         mBossPlayerHitApplied = false;
+
     else if (!mBossPlayerHitApplied)
     {
         const Rectangle playerAttack = mGameState.player->getAttackHitbox();
@@ -644,6 +681,9 @@ void Level1::updateBoss(float deltaTime)
             bossCenter.y - bossCollider.y / 2.0f,
             bossCollider.x,
             bossCollider.y};
+
+        // Compare the player hitbox with the boss collider using axis-aligned bounds
+
         const bool attackOverlapsBoss =
             playerAttack.x < bossBounds.x + bossBounds.width &&
             playerAttack.x + playerAttack.width > bossBounds.x &&
@@ -652,6 +692,7 @@ void Level1::updateBoss(float deltaTime)
 
         if (attackOverlapsBoss)
         {
+            // Clamp boss health and advance immediately when the final hit lands
             mBossHealth -= PLAYER_HIT_DAMAGE;
             if (mBossHealth < 0.0f)
                 mBossHealth = 0.0f;
@@ -667,24 +708,29 @@ void Level1::updateBoss(float deltaTime)
         }
     }
 
+    // Switch between boss swipe or boss stomp 
     const bool bossIsAttacking =
         mBossAnimation == BOSS_STOMP || mBossAnimation == BOSS_SWIPE;
+
     if (bossIsAttacking)
     {
+        // Keep the boss stationary while the attack animation controls its hit timing
         mBossAttackTimer += deltaTime;
         updateBossAnimation(deltaTime, false);
 
         const int attackFrameCount = getFrameCount(getBossAnimationTexture());
         if (attackFrameCount <= 0)
         {
-            LOG("Teal Rock attack sprite sheet could not be loaded");
             setBossAnimation(BOSS_IDLE);
             mBossAttackTimer = 0.0f;
             mBossAttackCooldown = 0.25f;
             return;
         }
+
+        // Convert the sprite-sheet frame count into the full attack duration
         const float attackDuration = attackFrameCount / BOSS_ANIMATION_FPS;
 
+        // Apply damage once near the middle of the attack animation
         if (!mBossAttackHitApplied &&
             mBossAttackTimer >= attackDuration * 0.55f)
         {
@@ -697,6 +743,7 @@ void Level1::updateBoss(float deltaTime)
             }
         }
 
+        // Return to idle and start recovery after the attack animation finishes
         if (mBossAttackTimer >= attackDuration)
         {
             setBossAnimation(BOSS_IDLE);
@@ -707,26 +754,33 @@ void Level1::updateBoss(float deltaTime)
         return;
     }
 
+    // Let player pass through the boss during the player's dodge
     Entity *playerBlocker = mGameState.player->isDodging() ? nullptr : mGameState.player;
 
+    // Pursuit movement here so Level 1 owns Boss 1 behavior
+
     const Vector2 bossPosition = mBoss->getPosition();
+
     const Vector2 playerPosition = mGameState.player->getPosition();
+
     const Vector2 difference = {
         playerPosition.x - bossPosition.x,
         playerPosition.y - bossPosition.y};
+
     const float distance = GetLength(difference);
     if (distance > 0.0f)
     {
-        mBoss->setMovement({
-            difference.x / distance,
-            difference.y / distance});
+        mBoss->setMovement({difference.x / distance,
+                            difference.y / distance});
         faceBossTowardPlayer();
     }
+
     else
     {
         mBoss->setMovement({0.0f, 0.0f});
     }
 
+    // Reuse Entity collision and movement while Level 1 decides the boss direction
     mBoss->update(
         deltaTime,
         mWallMap,
@@ -734,6 +788,7 @@ void Level1::updateBoss(float deltaTime)
         LEVEL_1_OBSTACLE_COUNT - 1,
         playerBlocker);
 
+    // Play footsteps only while collision-resolved velocity shows real movement
     if (GetLength(mBoss->getVelocity()) > 1.0f)
     {
         mBossFootstepTimer -= deltaTime;
@@ -748,11 +803,13 @@ void Level1::updateBoss(float deltaTime)
         mBossFootstepTimer = 0.0f;
     }
 
+    // Count down recovery before checking whether the player is close enough to attack
     if (mBossAttackCooldown > 0.0f)
         mBossAttackCooldown -= deltaTime;
     if (mBossAttackCooldown <= 0.0f &&
         Vector2Distance(mBoss->getPosition(), mGameState.player->getPosition()) < BOSS_ATTACK_TRIGGER_DISTANCE)
     {
+        // Choose a stomp or swipe and stop pursuit for the attack animation
         const int attackChoice = GetRandomValue(0, 1);
         faceBossTowardPlayer();
         mBoss->setMovement({0.0f, 0.0f});
@@ -764,14 +821,17 @@ void Level1::updateBoss(float deltaTime)
         return;
     }
 
+    // Match the looping movement animation to the boss's current movement vector
     const BossAnimation movementAnimation =
         GetLength(mBoss->getMovement()) > 0.0f ? BOSS_WALK : BOSS_IDLE;
+
     setBossAnimation(movementAnimation);
     updateBossAnimation(deltaTime, true);
 }
 
 Texture2D Level1::getBossAnimationTexture() const
 {
+    // Use the animation state and facing direction to select the correct sprite sheet
     const int direction = static_cast<int>(mBoss->getDirection());
     switch (mBossAnimation)
     {
@@ -792,6 +852,7 @@ void Level1::setBossAnimation(BossAnimation animation)
     if (mBossAnimation == animation)
         return;
 
+    // Restart frame timing when switching to a new animation
     mBossAnimation = animation;
     mBossAnimationFrame = 0;
     mBossAnimationTime = 0.0f;
@@ -803,6 +864,7 @@ void Level1::updateBossAnimation(float deltaTime, bool loops)
     if (frameCount <= 0)
         return;
 
+    // Advance by elapsed time and either loop or hold on the final frame
     const float frameDuration = 1.0f / BOSS_ANIMATION_FPS;
     mBossAnimationTime += deltaTime;
 
@@ -825,6 +887,7 @@ void Level1::faceBossTowardPlayer()
     const float differenceX = playerPosition.x - bossPosition.x;
     const float differenceY = playerPosition.y - bossPosition.y;
 
+    // Face along the dominant axis because the boss has four directional sheets
     if (fabs(differenceX) > fabs(differenceY))
         mBoss->setDirection(differenceX < 0.0f ? LEFT : RIGHT);
     else
@@ -839,6 +902,7 @@ bool Level1::bossAttackHitsPlayer() const
     const float playerHalfW = playerCollider.x * 0.5f;
     const float playerHalfH = playerCollider.y * 0.5f;
 
+    // Stomp uses a radius while swipe checks reach in the direction the boss faces
     if (mBossAnimation == BOSS_STOMP)
         return Vector2Distance(bossPosition, playerPosition) <= (68.0f + playerHalfW);
 
@@ -881,6 +945,7 @@ void Level1::renderBoss()
     if (mBossAnimationFrame >= frameCount)
         mBossAnimationFrame = frameCount - 1;
 
+    // Select one frame from the directional animation sheet and center it on the boss
     const Rectangle source =
         getUVRectangle(&texture, mBossAnimationFrame, 1, frameCount);
     const Vector2 position = mBoss->getPosition();
@@ -917,12 +982,14 @@ void Level1::renderBossHealthBar()
     const float fillHeight = 14.0f;
     const float fillDestinationOffsetY = 16.0f;
 
+    // Keep the cropped fill inside the bar even if health reaches its limits
     float healthRatio = mBossHealth / BOSS_MAX_HEALTH;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
     if (healthRatio > 1.0f)
         healthRatio = 1.0f;
 
+    // Draw the fill first so the health-bar frame covers its edges
     const float fillSourceWidth = fillFullWidth * healthRatio;
     if (fillSourceWidth > 0.0f)
     {
@@ -973,8 +1040,10 @@ void Level1::renderBossHealthBar()
 
 void Level1::shutdown()
 {
+    // Release GPU shader resources before the scene is destroyed
     mDodgeShader.unload();
 
+    // Delete boss-owned entity and animation resources
     delete mBoss;
     mBoss = nullptr;
 
@@ -997,6 +1066,7 @@ void Level1::shutdown()
     UnloadSound(mBossFootstepSound);
     mBossFootstepSound = {};
 
+    // Delete player and map objects owned by this scene
     delete mGameState.player;
     mGameState.player = nullptr;
 
@@ -1018,6 +1088,7 @@ void Level1::shutdown()
     delete mGrassMap;
     mGrassMap = nullptr;
 
+    // Release remaining player audio, HUD, and music resources
     UnloadSound(mAttackSound);
     mAttackSound = {};
     UnloadSound(mDodgeSound);

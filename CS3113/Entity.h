@@ -131,7 +131,7 @@ public:
     bool isDodging() const { return mIsDodging; }
     bool isAttacking() const { return mIsAttacking; }
 
-    // Damage negation during a dodge: boss/projectile hits check this
+    // Boss hits check this during the dodge window
     bool isInvulnerable() const { return mIsDodging; }
     bool collidesWith(Entity *other) const { return isColliding(other); }
 

@@ -53,14 +53,17 @@ private:
         int frameCount;
     };
 
+    // Nonzero water cells block the player while zero cells are walkable island floor
     unsigned int mWaterData[LEVEL_2_MAP_CELLS] = {};
 
     unsigned int mIslandFloorData[LEVEL_2_MAP_CELLS] = {};
 
-        // Props are rendered back to front
+    // Props are rendered back to front
     std::vector<Prop> mProps;
+    // Solid prop bases and the final slot for the moving boss collider
     Entity mPropColliders[LEVEL_2_COLLIDER_COUNT];
 
+    // Boss entity, sprite sheets, health, attack timing, and animation state
     Entity *mBoss = nullptr;
     Texture2D mBossWalkTexture{};
     Texture2D mBossAttackTexture{};

@@ -18,6 +18,7 @@ void Level2::setTile(
     int column,
     unsigned int tileID)
 {
+    // Reject invalid tile coordinates before flattening the row and column
     if (row < 0 || row >= LEVEL_2_MAP_ROWS ||
         column < 0 || column >= LEVEL_2_MAP_COLUMNS)
     {
@@ -29,6 +30,7 @@ void Level2::setTile(
 
 Vector2 Level2::getTileCenter(float row, float column) const
 {
+    // Convert fractional tile coordinates to a world-space center position
     return {
         mGameState.map->getLeftBoundary() + (column + 0.5f) * LEVEL_2_TILE_SIZE,
         mGameState.map->getTopBoundary() + (row + 0.5f) * LEVEL_2_TILE_SIZE};
@@ -36,6 +38,7 @@ Vector2 Level2::getTileCenter(float row, float column) const
 
 Vector2 Level2::getTileTopLeft(int row, int column) const
 {
+    // Convert tile coordinates to the world-space top-left corner
     return {
         mGameState.map->getLeftBoundary() + column * LEVEL_2_TILE_SIZE,
         mGameState.map->getTopBoundary() + row * LEVEL_2_TILE_SIZE};
@@ -43,15 +46,18 @@ Vector2 Level2::getTileTopLeft(int row, int column) const
 
 void Level2::buildWaterData()
 {
+    // Treat every cell as water until the island floor overwrites its cells
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
         mWaterData[i] = 1;
 }
 
 void Level2::buildIslandFloorData()
 {
+    // Clear the floor layer so only the island tiles are drawn
     for (int i = 0; i < LEVEL_2_MAP_CELLS; i++)
         mIslandFloorData[i] = 0;
 
+    // Mark island cells as floor and remove water collision from the same cells
     for (int row = ISLAND_FIRST_ROW; row <= ISLAND_LAST_ROW; row++)
     {
         for (int column = ISLAND_FIRST_COLUMN; column <= ISLAND_LAST_COLUMN; column++)
@@ -132,6 +138,7 @@ void Level2::renderWaterLayer()
     if (mFallTileset.id == 0 || mGameState.map == nullptr)
         return;
 
+    // Reuse one atlas tile for every cell still marked as water
     const Rectangle waterSource = {768.0f, 32.0f, 32.0f, 32.0f};
 
     for (int row = 0; row < LEVEL_2_MAP_ROWS; row++)
@@ -171,6 +178,7 @@ void Level2::renderWaterRipples()
     const float time = static_cast<float>(GetTime());
     const Vector2 mapTopLeft = getTileTopLeft(0, 0);
 
+    // Draw two independently drifting highlights at each shoreline location
     for (int i = 0; i < rippleCount; i++)
     {
         // Each ripple uses its index as a phase so they do not all move together
@@ -195,6 +203,7 @@ void Level2::renderIslandFloorLayers()
     const float sandPatchX = 544.0f;
     const float sandPatchY = 0.0f;
 
+    // Select the matching corner, edge, or center tile from the sand patch
     for (int row = ISLAND_FIRST_ROW; row <= ISLAND_LAST_ROW; row++)
     {
         for (int column = ISLAND_FIRST_COLUMN; column <= ISLAND_LAST_COLUMN; column++)
@@ -240,6 +249,7 @@ void Level2::renderGrassLayer()
         {384.0f, 0.0f, 32.0f, 32.0f},
         {256.0f, 32.0f, 32.0f, 32.0f}};
 
+    // Repeat a fixed tile pattern to fill the grass area without random generation
     for (int row = GRASS_FIRST_ROW; row <= GRASS_LAST_ROW; row++)
     {
         for (int column = GRASS_FIRST_COLUMN; column <= GRASS_LAST_COLUMN; column++)
@@ -276,6 +286,7 @@ void Level2::renderProps(bool inFrontOfPlayer)
     const float mapTop = mGameState.map->getTopBoundary();
     const float mapLeft = mGameState.map->getLeftBoundary();
 
+    // Advance the campfire through its three frames using elapsed time
     const int fireFrame = static_cast<int>(GetTime() * 8.0) % 3;
 
     for (const Prop &prop : mProps)
@@ -311,6 +322,7 @@ void Level2::renderProps(bool inFrontOfPlayer)
 
 void Level2::initProtagonist()
 {
+    // Configure the shared directional animations and smaller foot-aligned collider
     const std::vector<int> eightFrames = {0, 1, 2, 3, 4, 5, 6, 7};
     const Vector2 sheetDimensions = {1.0f, 8.0f};
 
@@ -349,6 +361,7 @@ void Level2::initProtagonist()
 
 void Level2::initBoss()
 {
+    // Load the samurai's walk, attack, and death sheets with its fight audio
     mBossWalkTexture = LoadTexture(
         "assets/Monochrome Samurai Boss/walk.png");
     mBossAttackTexture = LoadTexture(
@@ -373,12 +386,14 @@ void Level2::initBoss()
     mBoss->setPosition(getTileCenter(6.0f, 9.0f));
     mBoss->setDirection(DOWN);
 
+    // Use the extra collider slot to keep the player from passing through the boss
     Entity &bossCollider = mPropColliders[LEVEL_2_SOLID_PROP_COUNT];
     bossCollider.setColliderDimensions(mBoss->getColliderDimensions());
     bossCollider.setColliderOffset({0.0f, 0.0f});
     bossCollider.setPosition(mBoss->getColliderPosition());
     bossCollider.activate();
 
+    // Reset boss health, wander timing, and animation state for a fresh arena
     mBossHealth = 200.0f;
     mBossWanderTimer = 0.0f;
     mBossWanderPauseTimer = 0.5f;
@@ -395,6 +410,7 @@ void Level2::initBoss()
 
 void Level2::initialise()
 {
+    // Build the water and island collision layers before creating the map
     buildWaterData();
     buildIslandFloorData();
 
@@ -409,12 +425,14 @@ void Level2::initialise()
         15,
         mOrigin);
 
+    // Build prop colliders after map boundaries are available
     buildPropData();
 
     mFallTileset = LoadTexture("assets/Tilesets/Fall TIleset.png");
     initProtagonist();
     initBoss();
 
+    // Load player sounds, HUD art, dodge shader, and the level music
     mAttackSound = LoadSound("assets/Audio/Protag Attack.wav");
     mDodgeSound = LoadSound("assets/Audio/Protag Dodge.wav");
     mFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
@@ -432,11 +450,13 @@ void Level2::initialise()
 
 void Level2::update(float deltaTime)
 {
+    // Keep the streamed level track advancing during fixed updates
     UpdateMusicStream(mGameState.bgm);
 
     if (mGameState.player == nullptr)
         return;
 
+    // Add the boss collider only while it should block the player's movement
     int collisionCount = LEVEL_2_SOLID_PROP_COUNT;
     if (mBoss != nullptr &&
         !mBossDefeated &&
@@ -459,6 +479,7 @@ void Level2::update(float deltaTime)
         mPropColliders,
         collisionCount);
 
+    // Let this scene play audio requests produced by the player entity
     if (mGameState.player->consumeAttackSoundPending())
         PlaySound(mAttackSound);
 
@@ -468,6 +489,7 @@ void Level2::update(float deltaTime)
     if (mGameState.player->consumeLoseHealthSoundPending())
         PlaySound(mLoseHealthSound);
 
+    // Trigger footsteps only during ordinary movement, not attacks or dodges
     const bool isRunning =
         !mGameState.player->isDodging() &&
         !mGameState.player->isAttacking() &&
@@ -489,6 +511,7 @@ void Level2::update(float deltaTime)
 
     updateBoss(deltaTime);
 
+    // Refresh the boss collider after its own movement for the next player update
     if (mBoss != nullptr && !mBossDefeated)
         mPropColliders[LEVEL_2_SOLID_PROP_COUNT].setPosition(
             mBoss->getColliderPosition());
@@ -501,6 +524,7 @@ void Level2::updateBoss(float deltaTime)
 
     if (mBossDefeated)
     {
+        // Wait for the non-looping death animation before entering the next arena
         if (!mBossDeathAnimationComplete &&
             updateBossAnimation(
                 deltaTime,
@@ -514,6 +538,7 @@ void Level2::updateBoss(float deltaTime)
         return;
     }
 
+    // Apply at most one boss hit during each active player slash window
     if (!mGameState.player->isAttackHitActive())
         mBossPlayerHitApplied = false;
     else if (!mBossPlayerHitApplied)
@@ -526,6 +551,8 @@ void Level2::updateBoss(float deltaTime)
             bossCenter.y - bossCollider.y / 2.0f,
             bossCollider.x,
             bossCollider.y};
+
+        // Test the slash rectangle against the boss's collider bounds
         const bool attackOverlapsBoss =
             playerAttack.x < bossBounds.x + bossBounds.width &&
             playerAttack.x + playerAttack.width > bossBounds.x &&
@@ -534,6 +561,7 @@ void Level2::updateBoss(float deltaTime)
 
         if (attackOverlapsBoss)
         {
+            // Clamp health and start the death animation when the last hit lands
             mBossHealth -= 10.0f;
             if (mBossHealth < 0.0f)
                 mBossHealth = 0.0f;
@@ -559,6 +587,7 @@ void Level2::updateBoss(float deltaTime)
 
     if (distanceToPlayer <= attackRange)
     {
+        // Stop wandering while the boss faces and attacks a nearby player
         mBoss->setMovement({0.0f, 0.0f});
         mBoss->setVelocity({0.0f, 0.0f});
         mBossWanderTimer = 0.0f;
@@ -573,6 +602,7 @@ void Level2::updateBoss(float deltaTime)
                 BOSS_SPRITE_SHEET_COLUMNS,
                 false);
 
+            // Apply the samurai's hit once around the middle of its attack sheet
             if (!mBossAttackHitApplied &&
                 mBossAnimationFrame >= BOSS_SPRITE_SHEET_COLUMNS / 2)
             {
@@ -608,6 +638,7 @@ void Level2::updateBoss(float deltaTime)
         mBossAttackCooldown = 0.0f;
     }
 
+    // Continue a chosen direction until its timer expires, then pause before choosing again
     if (mBossWanderTimer > 0.0f)
     {
         mBossWanderTimer -= deltaTime;
@@ -623,6 +654,7 @@ void Level2::updateBoss(float deltaTime)
         mBossWanderPauseTimer -= deltaTime;
         if (mBossWanderPauseTimer <= 0.0f)
         {
+            // Pick one cardinal direction for the next wander interval
             const int directionChoice = GetRandomValue(0, 3);
             Vector2 movement = {0.0f, 0.0f};
             switch (directionChoice)
@@ -650,6 +682,7 @@ void Level2::updateBoss(float deltaTime)
         }
     }
 
+    // Let player pass through boss when dodging 
     Entity *playerBlocker =
         mGameState.player->isDodging() ? nullptr : mGameState.player;
 
@@ -660,6 +693,7 @@ void Level2::updateBoss(float deltaTime)
         LEVEL_2_SOLID_PROP_COUNT,
         playerBlocker);
 
+    // Treat blocked wandering as a completed move and begin the pause interval
     if (mBossWanderTimer > 0.0f &&
         GetLength(mBoss->getVelocity()) <= 1.0f)
     {
@@ -668,6 +702,7 @@ void Level2::updateBoss(float deltaTime)
         mBossWanderPauseTimer = 0.35f;
     }
 
+    // Animate and play footsteps only when collision resolution leaves movement
     if (GetLength(mBoss->getVelocity()) > 1.0f)
     {
         mBossFootstepTimer -= deltaTime;
@@ -691,6 +726,7 @@ void Level2::updateBoss(float deltaTime)
 
 int Level2::getBossDirectionRow() const
 {
+    // Map the four gameplay directions to rows in the eight-direction sprite sheet
     switch (mBoss->getDirection())
     {
     // Row 0 faces right, row 1 faces away from the camera, row 4 faces the camera, and row 7 faces left
@@ -711,6 +747,7 @@ void Level2::setBossAnimation(BossAnimation animation)
     if (mBossAnimation == animation)
         return;
 
+    // Reset the animation clock when the boss enters a different action
     mBossAnimation = animation;
     mBossAnimationFrame = 0;
     mBossAnimationTime = 0.0f;
@@ -725,6 +762,7 @@ bool Level2::updateBossAnimation(
     if (frameCount <= 0 || framesPerSecond <= 0.0f)
         return true;
 
+    // Advance whole frames from elapsed time and report when a one-shot animation ends
     const float frameDuration = 1.0f / framesPerSecond;
     mBossAnimationTime += deltaTime;
     while (mBossAnimationTime >= frameDuration)
@@ -747,6 +785,7 @@ void Level2::faceBossTowardPlayer()
     const float differenceX = playerPosition.x - bossPosition.x;
     const float differenceY = playerPosition.y - bossPosition.y;
 
+    // Choose the dominant axis to match one of the boss's four facing rows
     if (fabs(differenceX) > fabs(differenceY))
         mBoss->setDirection(differenceX < 0.0f ? LEFT : RIGHT);
     else
@@ -765,6 +804,7 @@ bool Level2::bossAttackHitsPlayer() const
     const float differenceX = playerPosition.x - bossPosition.x;
     const float differenceY = playerPosition.y - bossPosition.y;
 
+    // Require the player to be in front of the boss and within its attack reach
     switch (mBoss->getDirection())
     {
     case LEFT:
@@ -872,6 +912,7 @@ void Level2::renderBoss()
     int columns = BOSS_SPRITE_SHEET_COLUMNS;
     int frameIndex = mBossAnimationFrame;
 
+    // Death uses a separate two-row sheet while attacks and walking use facing rows
     if (mBossAnimation == BOSS_DEATH)
     {
         texture = &mBossDeathTexture;
@@ -923,6 +964,7 @@ void Level2::renderHUD()
     const float fillFullHeight = 51.0f;
     const float tubeOffsetX = 27.0f;
 
+    // Clamp health before cropping the vertical fill inside its frame
     float healthRatio = mGameState.player->getHealth() / mGameState.player->getMaxHealth();
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -995,6 +1037,7 @@ void Level2::renderBossHealthBar()
     const float fillHeight = 15.0f;
     const float fillDestinationOffsetY = 13.0f;
 
+    // Clamp the boss health ratio so the texture crop stays inside the bar
     float healthRatio = mBossHealth / 200.0f;
     if (healthRatio < 0.0f)
         healthRatio = 0.0f;
@@ -1051,8 +1094,10 @@ void Level2::renderBossHealthBar()
 
 void Level2::shutdown()
 {
+    // Release the dodge shader before unloading the scene's other resources
     mDodgeShader.unload();
 
+    // Delete scene entities and the map before releasing their textures
     delete mBoss;
     mBoss = nullptr;
 

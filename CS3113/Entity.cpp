@@ -66,6 +66,7 @@ void Entity::setDirectionalRunAnimations(
     const std::vector<int> &animationFrames,
     int frameSpeed)
 {
+    // Replace directional run sheets and reset the run animation clock
     loadDirectionalTextureMap(mDirectionalRunTextures, texturePaths);
     mSpriteSheetDimensions = spriteSheetDimensions;
     mRunAnimationFrames = animationFrames;
@@ -80,6 +81,7 @@ void Entity::setDirectionalIdleAnimations(
     const std::vector<int> &animationFrames,
     int frameSpeed)
 {
+    // Replace directional idle sheets and reset the idle animation clock
     loadDirectionalTextureMap(mDirectionalIdleTextures, texturePaths);
     mIdleSpriteSheetDimensions = spriteSheetDimensions;
     mIdleAnimationFrames = animationFrames;
@@ -94,6 +96,7 @@ void Entity::setDirectionalAttackAnimations(
     const std::vector<int> &animationFrames,
     int frameSpeed)
 {
+    // Replace directional attack sheets and reset the attack animation clock
     loadDirectionalTextureMap(mDirectionalAttackTextures, texturePaths);
     mAttackSpriteSheetDimensions = spriteSheetDimensions;
     mAttackAnimationFrames = animationFrames;
@@ -447,6 +450,7 @@ void Entity::animateIdle(float deltaTime)
     if (mIdleAnimationFrames.empty())
         return;
 
+    // Advance idle frames using their own speed and leftover frame time
     mIdleAnimationTime += deltaTime;
     const float secondsPerFrame = 1.0f / mIdleFrameSpeed;
 
@@ -466,6 +470,7 @@ void Entity::animateAttack(float deltaTime)
         return;
     }
 
+    // Advance the one-shot slash and clear attack state when its final frame passes
     mAttackAnimationTime += deltaTime;
     const float secondsPerFrame = 1.0f / static_cast<float>(mAttackFrameSpeed);
 
@@ -535,13 +540,14 @@ void Entity::update(
     int collisionCheckCount,
     Entity *additionalCollidableEntity)
 {
+    // Ignore inactive entities before calculating velocity or animation
     if (mEntityStatus == INACTIVE)
         return;
 
     // Update dodge timer before resolving motion
     updateDodge(deltaTime);
 
-    // Check doge
+    // Calculate eased dash velocity from the locked dodge direction
     if (mIsDodging)
     {
         // Ease-out burst speed: fast launch that settles crisply across ~3.4 tiles
@@ -594,6 +600,7 @@ void Entity::update(
         }
     }
 
+    // Give attack, dodge, idle, and run animations priority in that order
     if (mIsAttacking)
         animateAttack(deltaTime);
     else if (mIsDodging)
@@ -609,6 +616,7 @@ void Entity::render()
     if (mEntityStatus == INACTIVE)
         return;
 
+    // Select the texture sheet and frame that match the current action
     Texture2D texture{};
     int frameIndex = 0;
     Vector2 sheetDimensions{};
