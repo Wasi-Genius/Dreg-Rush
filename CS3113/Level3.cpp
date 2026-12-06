@@ -689,11 +689,9 @@ void Level3::initBoss()
     mBossStateTimer = 0.0f;
     mBossAttackCooldown = 1.0f;
     mBossHurtImmunityTimer = 0.0f;
-    mBossStuckTimer = 0.0f;
     mBossFootstepTimer = 0.0f;
     mBossAnimationTime = 0.0f;
     mBossAnimationFrame = 0;
-    mBossRetreatSide = 1.0f;
     mBossRandomState = static_cast<unsigned int>(GetTime() * 1000.0);
     if (mBossRandomState == 0u)
         mBossRandomState = 1u;
@@ -732,6 +730,19 @@ void Level3::moveBoss(Vector2 direction, int speed)
     mBoss->setMovement(direction);
 }
 
+// Check whether collision resolution stopped movement along an intended axis.
+bool Level3::bossMovementWasBlocked() const
+{
+    const Vector2 movement = mBoss->getMovement();
+    const Vector2 velocity = mBoss->getVelocity();
+    const float movementThreshold = 0.001f;
+
+    return (fabs(movement.x) > movementThreshold &&
+            fabs(velocity.x) <= movementThreshold) ||
+           (fabs(movement.y) > movementThreshold &&
+            fabs(velocity.y) <= movementThreshold);
+}
+
 // Face the protagonist and start the sword swing, which has a visible wind-up before it can hit.
 void Level3::beginBossAttack(Vector2 directionToPlayer)
 {
@@ -746,9 +757,6 @@ void Level3::beginBossAttack(Vector2 directionToPlayer)
 void Level3::beginBossRetreat()
 {
     mBossStateTimer = BOSS_RETREAT_MAX_TIME;
-    mBossStuckTimer = 0.0f;
-    // Pick which side to slide toward if the knight runs into a wall.
-    mBossRetreatSide = nextBossRandom() < 0.5f ? 1.0f : -1.0f;
     setBossState(BOSS_RETREAT);
 }
 
@@ -1054,12 +1062,8 @@ void Level3::updateBossMovementStates(
     {
         mBossStateTimer -= deltaTime;
 
-        // Run directly away. If a wall is in the way, slide along it instead.
-        const Vector2 away = {-directionToPlayer.x, -directionToPlayer.y};
-        Vector2 direction = away;
-        if (mBossStuckTimer > 0.25f)
-            direction = {-away.y * mBossRetreatSide, away.x * mBossRetreatSide};
-
+        // Run directly away from the protagonist until there is enough space again.
+        const Vector2 direction = {-directionToPlayer.x, -directionToPlayer.y};
         mBossFacing = direction;
         moveBoss(direction, BOSS_RETREAT_SPEED);
         mBoss->update(
@@ -1070,13 +1074,7 @@ void Level3::updateBossMovementStates(
             LEVEL_3_SOLID_PROP_COUNT,
             mGameState.player->isDodging() ? nullptr : mGameState.player);
 
-        if (GetLength(mBoss->getVelocity()) <= 1.0f)
-            mBossStuckTimer += deltaTime;
-        else if (mBossStuckTimer > 0.0f)
-            mBossStuckTimer -= deltaTime * 0.5f;
-
-        // Cornered for too long, so the knight escapes with a teleport.
-        if (mBossStuckTimer > 0.9f)
+        if (bossMovementWasBlocked())
         {
             startBossTeleport();
             return;
@@ -1138,6 +1136,9 @@ void Level3::updateBossMovementStates(
         mPropColliders,
         LEVEL_3_SOLID_PROP_COUNT,
         mGameState.player->isDodging() ? nullptr : mGameState.player);
+
+    if (bossMovementWasBlocked())
+        startBossTeleport();
 }
 
 // Advance the knight's behavior one frame.
@@ -1340,7 +1341,7 @@ void Level3::renderBossHealthBar()
     if (mBossDefeated || mBossHealthBar.id == 0)
         return;
 
-    const float displayScale = 2.0f;
+    const float displayScale = 3.0f;
     const float frameSourceHeight = 36.0f;
     const float displayWidth = mBossHealthBar.width * displayScale;
     const float displayHeight = frameSourceHeight * displayScale;

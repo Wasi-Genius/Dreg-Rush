@@ -4,7 +4,7 @@
 
 * Assignment: Dreg Rush
 
-* Date due: [Your presentation date]
+* Date due: 12/7/2026
 
 * I pledge that I have completed this assignment without
 

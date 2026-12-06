@@ -173,11 +173,9 @@ private:
     float mBossTeleportTimer = 0.0f;
     float mBossAttackCooldown = 0.0f;
     float mBossHurtImmunityTimer = 0.0f;
-    float mBossStuckTimer = 0.0f;
     float mBossFootstepTimer = 0.0f;
     float mBossAnimationTime = 0.0f;
     int mBossAnimationFrame = 0;
-    float mBossRetreatSide = 1.0f;
     unsigned int mBossRandomState = 1u;
     bool mBossAmbush = false;
     bool mBossAttackHitApplied = false;
@@ -258,6 +256,7 @@ private:
     void setBossState(BossState state);
     void stopBoss();
     void moveBoss(Vector2 direction, int speed);
+    bool bossMovementWasBlocked() const;
     void beginBossAttack(Vector2 directionToPlayer);
     void beginBossRetreat();
     void startBossTeleport();
