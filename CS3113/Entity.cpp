@@ -41,10 +41,7 @@ Entity::Entity()
       mColliderDimensions{0.0f, 0.0f},
       mDirection{RIGHT},
       mFrameSpeed{DEFAULT_FRAME_SPEED},
-      mSpeed{DEFAULT_SPEED},
-      mEntityType{NONE},
-      mAIType{FOLLOWER},
-      mAIState{IDLE}
+      mSpeed{DEFAULT_SPEED}
 {
 }
 
@@ -531,87 +528,8 @@ void Entity::displayCollider()
         GREEN);
 }
 
-void Entity::AIFollow(Entity *target)
-{
-    if (target == nullptr)
-        return;
-
-    switch (mAIState)
-    {
-    case IDLE:
-        if (Vector2Distance(mPosition, target->getPosition()) < 250.0f)
-            mAIState = FOLLOWING;
-        break;
-    case FOLLOWING:
-    {
-        const Vector2 targetPosition = target->getPosition();
-        const Vector2 difference = {
-            targetPosition.x - mPosition.x,
-            targetPosition.y - mPosition.y};
-        const float distance = GetLength(difference);
-
-        if (distance == 0.0f)
-        {
-            mMovement = {0.0f, 0.0f};
-            return;
-        }
-
-        mMovement = {
-            difference.x / distance,
-            difference.y / distance};
-        setDirection(directionFromVector(mMovement, mDirection));
-        break;
-    }
-    default:
-        break;
-    }
-}
-
-void Entity::AIFly(Entity *target)
-{
-    if (target == nullptr)
-    {
-        mMovement = {0.0f, 0.0f};
-        return;
-    }
-
-    const Vector2 targetPosition = target->getPosition();
-    const float differenceX = targetPosition.x - mPosition.x;
-    const float differenceY = targetPosition.y - mPosition.y;
-    const float distance = GetLength({differenceX, differenceY});
-
-    if (distance == 0.0f)
-    {
-        mMovement = {0.0f, 0.0f};
-        return;
-    }
-
-    mMovement = {differenceX / distance, differenceY / distance};
-
-    if (differenceX < 0.0f)
-        setDirection(LEFT);
-    else if (differenceX > 0.0f)
-        setDirection(RIGHT);
-}
-
-void Entity::AIActivate(Entity *target)
-{
-    switch (mAIType)
-    {
-    case FOLLOWER:
-        AIFollow(target);
-        break;
-    case FLYER:
-        AIFly(target);
-        break;
-    default:
-        break;
-    }
-}
-
 void Entity::update(
     float deltaTime,
-    Entity *player,
     Map *map,
     Entity *collidableEntities,
     int collisionCheckCount,
@@ -620,55 +538,41 @@ void Entity::update(
     if (mEntityStatus == INACTIVE)
         return;
 
-    if (mEntityType == NPC)
-        AIActivate(player);
-
     // Update dodge timer before resolving motion
     updateDodge(deltaTime);
 
-    // Flyers move freely while other entities collide with props and solid map tiles
-    if (mAIType == FLYER)
+    // Check doge
+    if (mIsDodging)
+    {
+        // Ease-out burst speed: fast launch that settles crisply across ~3.4 tiles
+        const float progress = mDodgeTimer / mDodgeDuration;
+        const float currentSpeed = mDodgePeakSpeed * (1.0f - 0.55f * progress);
+        mVelocity = {
+            mDodgeDirection.x * currentSpeed,
+            mDodgeDirection.y * currentSpeed};
+    }
+    else if (mIsAttacking)
+    {
+        // Commit briefly to the sword slash so attacks feel punchy
+        mVelocity = {0.0f, 0.0f};
+    }
+    else
     {
         mVelocity = {
             mMovement.x * mSpeed,
             mMovement.y * mSpeed};
-        mPosition.x += mVelocity.x * deltaTime;
-        mPosition.y += mVelocity.y * deltaTime;
     }
-    else
-    {
-        if (mIsDodging)
-        {
-            // Ease-out burst speed: fast launch that settles crisply across ~3.4 tiles
-            const float progress = mDodgeTimer / mDodgeDuration;
-            const float currentSpeed = mDodgePeakSpeed * (1.0f - 0.55f * progress);
-            mVelocity = {
-                mDodgeDirection.x * currentSpeed,
-                mDodgeDirection.y * currentSpeed};
-        }
-        else if (mIsAttacking)
-        {
-            // Commit briefly to the sword slash so attacks feel punchy
-            mVelocity = {0.0f, 0.0f};
-        }
-        else
-        {
-            mVelocity = {
-                mMovement.x * mSpeed,
-                mMovement.y * mSpeed};
-        }
 
-        // Resolve Y then X independently so the protagonist slides smoothly along walls
-        mPosition.y += mVelocity.y * deltaTime;
-        checkCollisionY(collidableEntities, collisionCheckCount);
-        checkCollisionY(additionalCollidableEntity);
-        checkCollisionY(map);
+    // Resolve Y then X independently so the protagonist slides smoothly along walls
+    mPosition.y += mVelocity.y * deltaTime;
+    checkCollisionY(collidableEntities, collisionCheckCount);
+    checkCollisionY(additionalCollidableEntity);
+    checkCollisionY(map);
 
-        mPosition.x += mVelocity.x * deltaTime;
-        checkCollisionX(collidableEntities, collisionCheckCount);
-        checkCollisionX(additionalCollidableEntity);
-        checkCollisionX(map);
-    }
+    mPosition.x += mVelocity.x * deltaTime;
+    checkCollisionX(collidableEntities, collisionCheckCount);
+    checkCollisionX(additionalCollidableEntity);
+    checkCollisionX(map);
 
     // Idle animation activates when standing still
     const bool shouldAnimateIdle =

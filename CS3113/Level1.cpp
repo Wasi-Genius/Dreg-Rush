@@ -263,7 +263,6 @@ void Level1::initProtagonist()
         {RIGHT, "assets/Protagonist Sprites/ATTACK 1/attack1_right.png"}};
 
     mGameState.player = new Entity();
-    mGameState.player->setEntityType(PLAYER);
 
     mGameState.player->setScale({144.0f, 120.0f});
 
@@ -285,35 +284,27 @@ void Level1::initProtagonist()
 
 void Level1::initObstacles()
 {
-    mObstacles[0].setEntityType(BLOCK);
     mObstacles[0].setPosition(getTileCenter(5.0f, 3.0f));
     mObstacles[0].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    mObstacles[1].setEntityType(BLOCK);
     mObstacles[1].setPosition(getTileCenter(5.0f, 15.0f));
     mObstacles[1].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    mObstacles[2].setEntityType(BLOCK);
     mObstacles[2].setPosition(getTileCenter(9.0f, 3.0f));
     mObstacles[2].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    mObstacles[3].setEntityType(BLOCK);
     mObstacles[3].setPosition(getTileCenter(9.0f, 15.0f));
     mObstacles[3].setColliderDimensions({44.0f, LEVEL_1_TILE_SIZE});
 
-    mObstacles[4].setEntityType(BLOCK);
     mObstacles[4].setPosition(getTileCenter(10.0f, 7.0f));
     mObstacles[4].setColliderDimensions({36.0f, 32.0f});
 
-    mObstacles[5].setEntityType(BLOCK);
     mObstacles[5].setPosition(getTileCenter(10.0f, 11.0f));
     mObstacles[5].setColliderDimensions({36.0f, 32.0f});
 
-    mObstacles[6].setEntityType(BLOCK);
     mObstacles[6].setPosition(getTileCenter(11.1f, 9.0f));
     mObstacles[6].setColliderDimensions({3.0f * LEVEL_1_TILE_SIZE, 36.0f});
 
-    mObstacles[7].setEntityType(BLOCK);
     mObstacles[7].setColliderDimensions({58.0f, 48.0f});
     mObstacles[7].deactivate();
 }
@@ -433,7 +424,6 @@ void Level1::update(float deltaTime)
 
     mGameState.player->update(
         deltaTime,
-        nullptr,
         mWallMap,
         mObstacles,
         LEVEL_1_OBSTACLE_COUNT);
@@ -619,9 +609,6 @@ void Level1::initBoss()
     mBossFootstepSound = LoadSound("assets/Audio/Boss 1 Footstep.wav");
 
     mBoss = new Entity();
-    mBoss->setEntityType(NPC);
-    mBoss->setAIType(FOLLOWER);
-    mBoss->setAIState(FOLLOWING);
     mBoss->setSpeed(360);
     mBoss->setScale({128.0f, 128.0f});
     mBoss->setColliderDimensions({58.0f, 48.0f});
@@ -722,9 +709,26 @@ void Level1::updateBoss(float deltaTime)
 
     Entity *playerBlocker = mGameState.player->isDodging() ? nullptr : mGameState.player;
 
+    const Vector2 bossPosition = mBoss->getPosition();
+    const Vector2 playerPosition = mGameState.player->getPosition();
+    const Vector2 difference = {
+        playerPosition.x - bossPosition.x,
+        playerPosition.y - bossPosition.y};
+    const float distance = GetLength(difference);
+    if (distance > 0.0f)
+    {
+        mBoss->setMovement({
+            difference.x / distance,
+            difference.y / distance});
+        faceBossTowardPlayer();
+    }
+    else
+    {
+        mBoss->setMovement({0.0f, 0.0f});
+    }
+
     mBoss->update(
         deltaTime,
-        mGameState.player,
         mWallMap,
         mObstacles,
         LEVEL_1_OBSTACLE_COUNT - 1,

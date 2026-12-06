@@ -15,24 +15,6 @@ enum EntityStatus
     ACTIVE,
     INACTIVE
 };
-enum EntityType
-{
-    PLAYER,
-    BLOCK,
-    NPC,
-    NONE
-};
-enum AIType
-{
-    FOLLOWER,
-    FLYER
-};
-enum AIState
-{
-    IDLE,
-    FOLLOWING
-};
-
 class Entity
 {
 private:
@@ -98,12 +80,8 @@ private:
     int mSpeed;
     int mIdleFrameSpeed = 8;
 
-    // Entity and AI types
+    // Entity status
     EntityStatus mEntityStatus = ACTIVE;
-    EntityType mEntityType;
-
-    AIType mAIType;
-    AIState mAIState;
 
     bool isColliding(Entity *other) const;
     void checkCollisionY(Entity *collidableEntities, int collisionCheckCount);
@@ -118,9 +96,6 @@ private:
     void animateIdle(float deltaTime);
     void animateAttack(float deltaTime);
     void updateDodge(float deltaTime);
-    void AIActivate(Entity *target);
-    void AIFollow(Entity *target);
-    void AIFly(Entity *target);
 
 public:
     static constexpr int DEFAULT_SPEED = 200;
@@ -132,7 +107,6 @@ public:
 
     void update(
         float deltaTime,
-        Entity *player,
         Map *map,
         Entity *collidableEntities,
         int collisionCheckCount,
@@ -242,18 +216,6 @@ public:
     void setSpeed(int newSpeed)
     {
         mSpeed = newSpeed;
-    }
-    void setEntityType(EntityType entityType)
-    {
-        mEntityType = entityType;
-    }
-    void setAIState(AIState newState)
-    {
-        mAIState = newState;
-    }
-    void setAIType(AIType newType)
-    {
-        mAIType = newType;
     }
     void setDirection(Direction newDirection)
     {

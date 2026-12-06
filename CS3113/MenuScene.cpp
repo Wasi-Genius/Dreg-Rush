@@ -1,8 +1,10 @@
 #include "MenuScene.h"
 
+// Initialize he menu by sending the origin and background color to the base scene constructor
 MenuScene::MenuScene(Vector2 origin, const char *bgColourHexCode)
 : Scene{ origin, bgColourHexCode } {}
 
+// Cleans up menu resources when leaving the menu
 MenuScene::~MenuScene()
 {
     shutdown();

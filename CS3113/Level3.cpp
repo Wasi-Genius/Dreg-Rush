@@ -79,7 +79,6 @@ void Level3::buildPropColliders()
     for (int i = 0; i < LEVEL_3_SOLID_PROP_COUNT; i++)
     {
         const float colliderHeight = solidPropBases[i][3];
-        mPropColliders[i].setEntityType(BLOCK);
         mPropColliders[i].setPosition({mapLeft + solidPropBases[i][0] * LEVEL_3_TILE_SIZE,
                                        mapTop + solidPropBases[i][1] * LEVEL_3_TILE_SIZE - colliderHeight / 2.0f});
         mPropColliders[i].setColliderDimensions({solidPropBases[i][2],
@@ -394,7 +393,6 @@ void Level3::initProtagonist()
         {RIGHT, "assets/Protagonist Sprites/ATTACK 1/attack1_right.png"}};
 
     mGameState.player = new Entity();
-    mGameState.player->setEntityType(PLAYER);
     mGameState.player->setScale({144.0f, 120.0f});
     mGameState.player->setColliderDimensions({30.0f, 24.0f});
     mGameState.player->setColliderOffset({0.0f, 22.0f});
@@ -490,7 +488,6 @@ void Level3::update(float deltaTime)
     // The map blocks the forest edge while narrow colliders block solid prop bases and the knight
     mGameState.player->update(
         deltaTime,
-        nullptr,
         mGameState.map,
         mPropColliders,
         collisionCount);
@@ -667,7 +664,6 @@ void Level3::initBoss()
         LOG("A Grey Knight sprite or health-bar texture could not be loaded");
 
     mBoss = new Entity();
-    mBoss->setEntityType(NONE);
     mBoss->setSpeed(BOSS_WALK_SPEED);
     mBoss->setScale({BOSS_DRAW_SIZE, BOSS_DRAW_SIZE});
     mBoss->setColliderDimensions({36.0f, 30.0f});
@@ -677,7 +673,6 @@ void Level3::initBoss()
 
     // The last collider slot mirrors the knight so the protagonist cannot walk through it
     Entity &bossCollider = mPropColliders[LEVEL_3_SOLID_PROP_COUNT];
-    bossCollider.setEntityType(BLOCK);
     bossCollider.setColliderDimensions(mBoss->getColliderDimensions());
     bossCollider.setColliderOffset({0.0f, 0.0f});
     bossCollider.setPosition(mBoss->getColliderPosition());
@@ -1068,7 +1063,6 @@ void Level3::updateBossMovementStates(
         moveBoss(direction, BOSS_RETREAT_SPEED);
         mBoss->update(
             deltaTime,
-            nullptr,
             mGameState.map,
             mPropColliders,
             LEVEL_3_SOLID_PROP_COUNT,
@@ -1131,7 +1125,6 @@ void Level3::updateBossMovementStates(
 
     mBoss->update(
         deltaTime,
-        nullptr,
         mGameState.map,
         mPropColliders,
         LEVEL_3_SOLID_PROP_COUNT,

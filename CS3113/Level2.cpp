@@ -118,7 +118,6 @@ void Level2::buildPropData()
     for (int i = 0; i < LEVEL_2_SOLID_PROP_COUNT; i++)
     {
         const float colliderHeight = solidPropBases[i][3];
-        mPropColliders[i].setEntityType(BLOCK);
         mPropColliders[i].setPosition({mapLeft + solidPropBases[i][0] * LEVEL_2_TILE_SIZE,
                                        mapTop + solidPropBases[i][1] * LEVEL_2_TILE_SIZE - colliderHeight / 2.0f});
         mPropColliders[i].setColliderDimensions({solidPropBases[i][2],
@@ -332,7 +331,6 @@ void Level2::initProtagonist()
         {RIGHT, "assets/Protagonist Sprites/ATTACK 1/attack1_right.png"}};
 
     mGameState.player = new Entity();
-    mGameState.player->setEntityType(PLAYER);
     mGameState.player->setScale({144.0f, 120.0f});
     mGameState.player->setColliderDimensions({30.0f, 24.0f});
     mGameState.player->setColliderOffset({0.0f, 22.0f});
@@ -368,8 +366,6 @@ void Level2::initBoss()
         LOG("A Monochrome Samurai sprite or health-bar texture could not be loaded");
 
     mBoss = new Entity();
-    mBoss->setEntityType(NONE);
-    mBoss->setAIType(FOLLOWER);
     mBoss->setSpeed(130);
     mBoss->setScale({144.0f, 144.0f});
     mBoss->setColliderDimensions({34.0f, 30.0f});
@@ -378,7 +374,6 @@ void Level2::initBoss()
     mBoss->setDirection(DOWN);
 
     Entity &bossCollider = mPropColliders[LEVEL_2_SOLID_PROP_COUNT];
-    bossCollider.setEntityType(BLOCK);
     bossCollider.setColliderDimensions(mBoss->getColliderDimensions());
     bossCollider.setColliderOffset({0.0f, 0.0f});
     bossCollider.setPosition(mBoss->getColliderPosition());
@@ -460,7 +455,6 @@ void Level2::update(float deltaTime)
     // The map blocks water while narrow prop colliders block only solid object bases
     mGameState.player->update(
         deltaTime,
-        nullptr,
         mGameState.map,
         mPropColliders,
         collisionCount);
@@ -661,7 +655,6 @@ void Level2::updateBoss(float deltaTime)
 
     mBoss->update(
         deltaTime,
-        nullptr,
         mGameState.map,
         mPropColliders,
         LEVEL_2_SOLID_PROP_COUNT,
